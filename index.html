@@ -435,28 +435,28 @@ a { color: inherit; text-decoration: none; }
 
 <!-- HERO -->
 <section class="hero">
-  <div class="hero-badge anim">v0.4.1 &middot; Citation-Verified Study Packs &amp; Agent Skills</div>
+  <div class="hero-badge anim">v0.5.0 &middot; Citation-Verified Study Packs, DeepSeek-Ready &amp; Live on Agensi</div>
   <h1 class="anim anim-d1"><span class="grad">Skill-Anything</span></h1>
   <p class="hero-sub anim anim-d2">
     Any Source &rarr; Grounded Study Pack, Interactive Offline Site, Anki Deck &amp; Agent Skill.<br/>
-    Turn PDFs, videos, webpages, audio, Markdown, and GitHub repos into citation-verified notes, auto-graded quizzes, flip flashcards, and portable <code>SKILL.md</code> packages.
+    Turn PDFs, videos, webpages, audio, Markdown, and GitHub repos into citation-verified notes, clickable SVG concept maps, balanced auto-graded quizzes, flip flashcards, and portable <code>SKILL.md</code> packages.
   </p>
   <div class="hero-actions anim anim-d3">
     <a href="assets/live-demo/index.html" class="btn-primary">
       &#9654; Try Live Study Pack &rarr;
     </a>
-    <a href="https://github.com/SYuan03/Skill-Anything#quick-start" class="btn-secondary" target="_blank" rel="noopener">
-      Get Started on GitHub
+    <a href="https://www.agensi.io/skills/skill-anything-any-source-to-verified-study-pack-site" class="btn-secondary" target="_blank" rel="noopener">
+      Try Free on Agensi
     </a>
-    <a href="assets/demo.html" class="btn-secondary">
-      CLI Pipeline Demo
+    <a href="https://github.com/SYuan03/Skill-Anything#quick-start" class="btn-secondary" target="_blank" rel="noopener">
+      GitHub &amp; PyPI
     </a>
   </div>
   <div class="hero-code anim anim-d4" id="hero-terminal">
-    <div class="typed-line" data-delay="0"><span class="prompt">$</span> <span class="cmd">pip install skill-anything[all]</span></div>
-    <div class="typed-line" data-delay="700"><span class="prompt">$</span> <span class="cmd">sa auto paper.pdf --format all --lang en</span> <span class="comment">&nbsp;# study + site + anki + skill</span></div>
-    <div class="typed-line" data-delay="1400"><span class="prompt">$</span> <span class="cmd">sa audit output/paper.yaml --strict</span> <span class="comment">&nbsp;# verify verbatim source quotes</span></div>
-    <div class="typed-line" data-delay="2100"><span class="prompt">$</span> <span class="cmd">sa share output/paper.yaml</span> <span class="comment">&nbsp;# single-file offline site + ZIP</span></div>
+    <div class="typed-line" data-delay="0"><span class="prompt">$</span> <span class="cmd">pip install "skill-anything[all]"</span></div>
+    <div class="typed-line" data-delay="700"><span class="prompt">$</span> <span class="cmd">DEEPSEEK_API_KEY=sk-... sa doctor --ping</span> <span class="comment">&nbsp;# DeepSeek / OpenAI / Qwen / vLLM</span></div>
+    <div class="typed-line" data-delay="1400"><span class="prompt">$</span> <span class="cmd">sa auto paper.pdf --format all --lang zh</span> <span class="comment">&nbsp;# study + site + anki + skill</span></div>
+    <div class="typed-line" data-delay="2100"><span class="prompt">$</span> <span class="cmd">sa audit output/paper.yaml --strict</span> <span class="comment">&nbsp;# 100% verbatim quote gate</span></div>
   </div>
 </section>
 
@@ -528,13 +528,13 @@ a { color: inherit; text-decoration: none; }
     </div>
     <div class="feat">
       <div class="feat-icon teal">&#x1F310;</div>
-      <h3>Offline Interactive HTML Site</h3>
-      <p>Zero-dependency single-file <code>index.html</code> with clickable auto-graded quizzes, missed-question retry, flip flashcards, Markdown tables &amp; code, search, and dark mode.</p>
+      <h3>Offline Site + SVG Concept Map</h3>
+      <p>Zero-dependency single-file <code>index.html</code> with clickable offline SVG concept map, balanced auto-graded quizzes, missed-only retry, 3D flip flashcards, CJK typography, search, and dark mode.</p>
     </div>
     <div class="feat">
       <div class="feat-icon purple">&#x26A1;</div>
-      <h3>Long-Source Map-Reduce + Cache</h3>
-      <p>Handles full books, multi-hour talks, and repos with parallel per-section processing, ordered prompt windows, FAST/SMART model tiers, and atomic disk caching.</p>
+      <h3>DeepSeek-Ready &amp; Academic PDFs</h3>
+      <p>Auto-detects DeepSeek, Qwen, Kimi, OpenRouter &amp; vLLM with <code>sa doctor</code>, strips academic <code>References</code> backmatter, tracks true page numbers, and caches map-reduce runs atomically.</p>
     </div>
     <div class="feat">
       <div class="feat-icon amber">&#x1F9E0;</div>

@@ -1,19 +1,20 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="Skill-Anything — Any Source to Study Packs and Agent Skills" width="960"/>
+  <img src="https://raw.githubusercontent.com/SYuan03/Skill-Anything/main/assets/banner.svg" alt="Skill-Anything — Any Source to Study Packs and Agent Skills" width="960"/>
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge" alt="License"/></a>
-  <a href="https://www.python.org"><img src="https://img.shields.io/badge/python-3.10+-3b82f6?style=for-the-badge" alt="Python"/></a>
+  <a href="https://pypi.org/project/skill-anything/"><img src="https://img.shields.io/pypi/v/skill-anything?style=for-the-badge&color=22c55e" alt="PyPI"/></a>
+  <a href="https://www.agensi.io/skills/skill-anything-any-source-to-verified-study-pack-site"><img src="https://img.shields.io/badge/Agensi_Marketplace-Free_Skill-6366f1?style=for-the-badge" alt="Try Free on Agensi"/></a>
   <a href="https://syuan03.github.io/Skill-Anything/assets/live-demo/index.html"><img src="https://img.shields.io/badge/live_demo-try_study_pack-2dd4bf?style=for-the-badge" alt="Live Interactive Study Pack Demo"/></a>
-  <a href="#output-structure"><img src="https://img.shields.io/badge/outputs-5_formats-f59e0b?style=for-the-badge" alt="5 Output Formats"/></a>
-  <a href="#quiz-types"><img src="https://img.shields.io/badge/quiz-6_types-a855f7?style=for-the-badge" alt="6 Quiz Types"/></a>
+  <a href="https://www.python.org"><img src="https://img.shields.io/badge/python-3.10+-3b82f6?style=for-the-badge" alt="Python"/></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge" alt="License"/></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/SYuan03/Skill-Anything/stargazers"><img src="https://img.shields.io/github/stars/SYuan03/Skill-Anything?style=for-the-badge&color=f59e0b" alt="Stars"/></a>
   <a href="https://github.com/SYuan03/Skill-Anything/commits"><img src="https://img.shields.io/github/last-commit/SYuan03/Skill-Anything?style=for-the-badge&color=6366f1" alt="Last Commit"/></a>
-  <a href="https://pypi.org/project/skill-anything/"><img src="https://img.shields.io/pypi/v/skill-anything?style=for-the-badge&color=22c55e" alt="PyPI"/></a>
+  <a href="#output-structure"><img src="https://img.shields.io/badge/outputs-5_formats-f59e0b?style=for-the-badge" alt="5 Output Formats"/></a>
+  <a href="#quiz-types"><img src="https://img.shields.io/badge/quiz-6_types-a855f7?style=for-the-badge" alt="6 Quiz Types"/></a>
 </p>
 
 <p align="center">
@@ -22,12 +23,12 @@
 
 <p align="center">
   <a href="https://syuan03.github.io/Skill-Anything/assets/live-demo/index.html"><strong>▶ Try the Live Interactive Study Pack</strong></a> •
+  <a href="https://www.agensi.io/skills/skill-anything-any-source-to-verified-study-pack-site"><strong>Try Free on Agensi</strong></a> •
   <a href="https://syuan03.github.io/Skill-Anything/">Landing Page</a> •
   <a href="#quick-start">Quick Start</a> •
   <a href="#use-skill-anything-itself-as-an-agent-skill-claude-code--codex--cursor--agensi">Agent Skill</a> •
   <a href="#cli-reference">CLI</a> •
-  <a href="#python-api">Python API</a> •
-  <a href="#faq">FAQ</a>
+  <a href="#python-api">Python API</a>
 </p>
 
 ---
@@ -37,8 +38,12 @@
 ```bash
 pip install "skill-anything[all]"
 
+# Works out of the box with DeepSeek, OpenAI, Qwen, Kimi, OpenRouter, Ollama & vLLM
+export DEEPSEEK_API_KEY="sk-..."      # or OPENAI_API_KEY
+sa doctor --ping
+
 # Generate everything at once: 12-section study guide, offline HTML site, Anki TSV & SKILL.md
-sa auto paper.pdf --format all --lang en
+sa auto paper.pdf --format all --lang zh
 
 # Verify every quiz, flashcard, and exercise against verbatim source quotes
 sa audit output/paper.yaml --strict
@@ -48,27 +53,37 @@ sa share output/paper.yaml
 ```
 
 > **Prefer using it directly inside Claude Code, Cursor, Codex, or Agensi with zero API keys?**
-> Copy [`skills/skill-anything/`](skills/skill-anything/SKILL.md) into `~/.claude/skills/` or `~/.cursor/skills/`, or run `sa package skills/skill-anything -o dist/skill-anything.zip`.
+> Try it free on [**Agensi Marketplace**](https://www.agensi.io/skills/skill-anything-any-source-to-verified-study-pack-site) ([Creator Profile](https://www.agensi.io/creators/syuan03)), or copy [`skills/skill-anything/`](skills/skill-anything/SKILL.md) into `~/.claude/skills/` or `~/.cursor/skills/`.
 
 ---
 
 ## Highlights
 
-- **Verifiable citations & strict audit (`sa audit --strict`)** — Every LLM-generated quiz question, flashcard, and exercise requires a verbatim quote checked against the source text; unsupported claims are rejected instead of hallucinated.
-- **Upgraded single-file offline HTML learning site (`sa share` / `--format web`)** — Zero external CDN/scripts; clickable auto-graded MCQ, True/False, and scenario quizzes, missed-question retry, flip flashcards with tag/due filters and 3-tier confidence ratings, keyboard shortcuts, full Markdown tables & code blocks, live search, and dark mode.
-- **Cross-lingual study packs (`--lang / -l`) & CJK support** — Generate notes, quizzes, and flashcards in any target language (e.g. English paper → `--lang zh` Chinese pack) while preserving verbatim source-language evidence quotes and CJK sentence/chunk boundaries.
-- **Built for long sources** — Section-aware map-reduce synthesis, ordered prompt windows for oversized chapters, concurrent execution (`--concurrency`), atomic disk caching, and FAST/SMART two-tier model routing.
-- **Portable everywhere (`--format all`)** — Emits 12-section Markdown guide, structured YAML, offline HTML site, import-ready Anki TSV (`--format anki`), and `SKILL.md` packages (`sa lint`, `sa package`, `sa import-skill`).
-- **First-class DeepSeek & OpenAI-compatible support (`sa doctor`)** — Auto-detects `DEEPSEEK_API_KEY`, `DASHSCOPE_API_KEY`, `MOONSHOT_API_KEY`, and `OPENROUTER_API_KEY` with smart default models; uses native `json_object` mode with auto-fallback, DeepSeek prefix-cache-friendly prompts, R1/reasoning `<think>` stripping & `max_tokens` headroom, LaTeX-tolerant JSON repair, token/cache usage reporting, and automatic Mermaid concept maps on text-only APIs.
-- **Ready-to-run Agent Skill (`skills/skill-anything/`, v1.1.0)** — Includes zero-dependency local scripts (< 20 KB each) for source extraction, strict quote validation, multi-format HTML/Anki/Markdown rendering, and SM-2 spaced repetition, plus optional Agensi hosted tools (Perplexity, Exa, Flux, ElevenLabs).
+- **Verifiable citations & strict audit (`sa audit --strict`)** — Every LLM-generated quiz question, flashcard, and exercise requires a verbatim quote checked against the source text (tolerant of PDF curly quotes, dashes, and inline Markdown without weakening anti-hallucination verification).
+- **Single-file offline HTML learning site (`sa share` / `--format web`)** — Zero external CDN/scripts; clickable **offline vector SVG Concept Map**, clickable auto-graded MCQ/T-F/scenario quizzes with balanced A–D options and missed-question retry, 3D flip flashcards with tag/due filters and confidence ratings, keyboard shortcuts, Markdown tables & code blocks, native CJK typography, live search, and dark mode.
+- **Academic PDF & long-source intelligence** — Automatically strips unbookmarked `References` / `Bibliography` backmatter (saving 30%+ tokens and noise), tracks true per-chunk page numbers past overlap, generates localized LLM chapter outlines, deduplicates overlapping exercises/cards across split windows, and uses section-aware map-reduce with atomic disk caching.
+- **Cross-lingual study packs (`--lang / -l`) & CJK support** — Generate notes, outlines, quizzes, and flashcards in any target language (e.g. English paper → `--lang zh` Chinese pack) while preserving verbatim source-language evidence quotes and CJK sentence/chunk boundaries.
+- **First-class DeepSeek & OpenAI-compatible support (`sa doctor`)** — Auto-detects `DEEPSEEK_API_KEY`, `DASHSCOPE_API_KEY`, `MOONSHOT_API_KEY`, and `OPENROUTER_API_KEY`; supports `deepseek-chat` + `deepseek-reasoner` two-tier routing, hybrid thinking auto `max_tokens` expansion (`SKILL_ANYTHING_DISABLE_THINKING=1` for DeepSeek V4 / Qwen3 vLLM), resilient `503`/`429` retries, native `NO_PROXY` support, LaTeX-tolerant JSON repair, token/cache/reasoning usage stats, and automatic Mermaid concept maps on text-only APIs.
+- **Portable everywhere (`--format all`) & Live Agent Skill** — Emits 12-section Markdown guide, structured YAML, offline HTML site, import-ready Anki TSV (`--format anki`), and `SKILL.md` packages (`sa lint`, `sa package`, `sa import-skill`), plus a live free listing on [Agensi Marketplace](https://www.agensi.io/skills/skill-anything-any-source-to-verified-study-pack-site).
 
 ---
 
 ## Release History
 
+<a id="v050"></a>
+
+<details open><summary><b>v0.5.0 — First-Class DeepSeek, Academic PDF Intelligence & Offline SVG Concept Map</b> (<a href="RELEASE_NOTES_v0.5.0.md">Release Notes</a>)</summary>
+
+- **DeepSeek & OpenAI-compatible first-class stack**: Zero-config `DEEPSEEK_API_KEY` / `DASHSCOPE_API_KEY` / `MOONSHOT_API_KEY` / `OPENROUTER_API_KEY`, `sa doctor [--ping]`, `deepseek-chat` + `deepseek-reasoner` routing, hybrid thinking auto `max_tokens` expansion + `SKILL_ANYTHING_DISABLE_THINKING=1`, resilient `503`/`429` retries, native `NO_PROXY`, LaTeX-tolerant JSON repair, and `prompt_cache_hit_tokens` / `reasoning_tokens` reporting.
+- **Academic PDF & quality upgrades**: Automatic unbookmarked `References` backmatter stripping, true per-chunk page tracking, localized LLM Outline summaries, MCQ Option-A bias elimination, multilingual near-duplicate filtering, and automatic Mermaid concept maps on text-only APIs.
+- **Offline Interactive Site v2**: Clickable, theme-aware 100% offline SVG Concept Map in Overview + native CJK font stack.
+- **Live on Agensi Marketplace**: Free one-click Agent Skill live at [agensi.io/skills/skill-anything-any-source-to-verified-study-pack-site](https://www.agensi.io/skills/skill-anything-any-source-to-verified-study-pack-site).
+
+</details>
+
 <a id="v041"></a>
 
-<details open><summary><b>v0.4.1 — Trust, Coverage & Interactive Polish</b> (<a href="RELEASE_NOTES_v0.4.1.md">Release Notes</a>)</summary>
+<details><summary><b>v0.4.1 — Trust, Coverage & Interactive Polish</b> (<a href="RELEASE_NOTES_v0.4.1.md">Release Notes</a>)</summary>
 
 - Every LLM-generated quiz question, flashcard, and exercise must include a verbatim source quote verified against the supplied text; citations survive YAML round-trips and render across Markdown, offline HTML sites, Anki cards, and exported Skill assets.
 - Oversized chapters split into ordered prompt windows instead of silently discarding text after 5–6K characters.
@@ -199,11 +214,11 @@ If you remember only one sentence, remember this:
 ## Demo
 
 <p align="center">
-  <img src="assets/demo-hq.gif" alt="Skill-Anything Demo — Generation Pipeline & Interactive Quiz" width="960"/>
+  <img src="https://raw.githubusercontent.com/SYuan03/Skill-Anything/main/assets/demo-hq.gif" alt="Skill-Anything Demo — Generation Pipeline & Interactive Quiz" width="960"/>
 </p>
 
 <p align="center">
-  <img src="assets/demo.png" alt="Skill-Anything Output Preview" width="960"/>
+  <img src="https://raw.githubusercontent.com/SYuan03/Skill-Anything/main/assets/demo.png" alt="Skill-Anything Output Preview" width="960"/>
 </p>
 
 <p align="center">
@@ -236,31 +251,31 @@ xdg-open Skill-Anything/assets/demo.html  # Linux
 
 ### 1. Install
 
-Recommended for local use and development:
+Install directly from **PyPI**:
+
+```bash
+pip install "skill-anything[all]"
+```
+
+<details><summary><b>Minimal PyPI install (choose only what you need)</b></summary>
+
+```bash
+pip install skill-anything            # core only (text / repo / skill sources)
+pip install "skill-anything[pdf]"     # + PDF support (pdfplumber)
+pip install "skill-anything[video]"   # + video support (youtube-transcript-api)
+pip install "skill-anything[web]"     # + web support (beautifulsoup4)
+pip install "skill-anything[audio]"   # + audio support (openai-whisper)
+pip install "skill-anything[all]"     # everything
+```
+
+</details>
+
+<details><summary><b>Install from source (for local development)</b></summary>
 
 ```bash
 git clone https://github.com/SYuan03/Skill-Anything.git
 cd Skill-Anything
 pip install -e ".[all,dev]"
-```
-
-<details><summary><b>From PyPI</b></summary>
-
-```bash
-pip install skill-anything[all]
-```
-
-</details>
-
-<details><summary><b>Minimal PyPI install (choose only what you need)</b></summary>
-
-```bash
-pip install skill-anything            # core only (text source)
-pip install skill-anything[pdf]       # + PDF support (pdfplumber)
-pip install skill-anything[video]     # + video support (youtube-transcript-api)
-pip install skill-anything[web]       # + web support (beautifulsoup4)
-pip install skill-anything[audio]     # + audio support (openai-whisper)
-pip install skill-anything[all]       # everything
 ```
 
 </details>
@@ -525,7 +540,7 @@ The generated `SKILL.md` follows the standard format with YAML frontmatter (`nam
 Skill-Anything ships as a ready-to-install **Agent Skill (`v1.1.0`)** at [`skills/skill-anything/`](skills/skill-anything/SKILL.md), so users can run the entire citation-verified study-pack workflow **straight from their AI agent without configuring personal API keys**:
 
 - **Zero-key core workflow**: The host agent executes section-aware map-reduce synthesis using bundled zero-dependency Python scripts for source extraction (`scripts/extract_source.py`), strict verbatim-quote grounding verification (`scripts/validate_pack.py --strict`), multi-format rendering into `.md`, interactive single-file HTML site, Anki `.tsv`, and child `SKILL.md` (`scripts/render_outputs.py`), and SM-2 spaced repetition + quiz grading (`scripts/study_session.py`).
-- **Agensi hosted tools integration** (optional): When published on [Agensi](https://www.agensi.io/), users can attach hosted tools (**Perplexity**, **Exa**, **Flux**, **ElevenLabs**) directly from Agensi's tool catalog for live topic research, visual concept maps, lecture transcription, and narrated study briefings — with transparent per-call user approval and zero external API accounts.
+- **Agensi hosted tools integration (live & free)**: Available directly on [**Agensi Marketplace**](https://www.agensi.io/skills/skill-anything-any-source-to-verified-study-pack-site) ([Creator Storefront](https://www.agensi.io/creators/syuan03)) with optional hosted tools (**Perplexity**, **Exa**, **Flux**, **ElevenLabs**) for live topic research, visual concept maps, lecture transcription, and narrated study briefings — transparent per-call user approval and zero external API accounts.
 
 ```bash
 # Install locally into Claude Code / Cursor / Codex

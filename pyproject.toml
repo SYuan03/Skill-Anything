@@ -4,19 +4,23 @@ build-backend = "hatchling.build"
 
 [project]
 name = "skill-anything"
-version = "0.4.1"
-description = "Turn source material into study packs, offline learning sites, Anki decks, and AI skills"
+version = "0.5.0"
+description = "Turn PDFs, videos, webpages, audio & codebases into citation-verified study packs, offline interactive learning sites, Anki decks & Agent Skills"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 authors = [
-    { name = "Skill-Anything Contributors" },
+    { name = "Shengyuan Ding (SYuan03)" },
 ]
 keywords = [
     "skill-anything",
     "pdf2skill",
     "video2skill",
     "web2skill",
+    "deepseek",
+    "agent-skill",
+    "study-pack",
+    "citation-verification",
     "knowledge-extraction",
     "quiz-generation",
     "flashcards",
@@ -78,12 +82,23 @@ skill-anything = "skill_anything.cli:app"
 sa = "skill_anything.cli:app"
 
 [project.urls]
-Homepage = "https://github.com/SYuan03/Skill-Anything"
+Homepage = "https://syuan03.github.io/Skill-Anything/"
 Repository = "https://github.com/SYuan03/Skill-Anything"
+"Live Demo" = "https://syuan03.github.io/Skill-Anything/assets/live-demo/index.html"
+"Agensi Marketplace" = "https://www.agensi.io/skills/skill-anything-any-source-to-verified-study-pack-site"
 Issues = "https://github.com/SYuan03/Skill-Anything/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["skill_anything"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/skill_anything",
+    "/README.md",
+    "/LICENSE",
+    "/pyproject.toml",
+    "/.env.example",
+]
 
 [tool.ruff]
 target-version = "py310"
