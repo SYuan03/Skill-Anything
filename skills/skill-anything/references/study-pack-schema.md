@@ -49,10 +49,18 @@ quiz_questions:
     answer: "A. Guarantees every read overlaps with at least one replica holding the latest write"
     explanation: "By pigeonhole principle, R + W > N forces at least one overlapping node between any write quorum and read quorum."
     difficulty: medium  # easy | medium | hard
+    source:
+      section: "Replication"
+      locator: "pp.41-58"
+      excerpt: "R + W > N guarantees that every read quorum intersects with the latest write quorum"
 flashcards:
   - front: "Why does CAP force a choice between Consistency and Availability during a partition?"
     back: "When nodes cannot communicate across a split, serving a response risks returning stale state (AP), while refusing to respond preserves consistency (CP)."
     tags: ["cap-theorem", "consistency"]
+    source:
+      section: "CAP and PACELC"
+      locator: "pp.28-34"
+      excerpt: "During a network partition a distributed store must choose between linearizable consistency and availability"
 practice_exercises:
   - title: "Design a Multi-Region Feature Flag Store"
     description: "Specify the replication model, read/write quorums, and failure behavior under a region split."
@@ -62,6 +70,10 @@ practice_exercises:
       - "Clarify whether stale reads for 5 seconds are acceptable."
       - "Separate control-plane writes from data-plane reads."
     solution: "Use asynchronous replication with local read caches (AP/EL) and versioned snapshots..."
+    source:
+      section: "CAP and PACELC"
+      locator: "pp.28-34"
+      excerpt: "PACELC extends CAP to capture latency versus consistency trade-offs during normal operation"
 metadata:
   total_sections: 12
   total_questions: 30

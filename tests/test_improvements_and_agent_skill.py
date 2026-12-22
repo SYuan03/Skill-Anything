@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
@@ -12,19 +13,26 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
+import skill_anything
 from skill_anything.cli import app
+from skill_anything.exporters.portable_exporter import WebExporter
 from skill_anything.exporters.skill_exporter import SkillExporter
+from skill_anything.generators._concurrent import language_instruction
 from skill_anything.generators.knowledge_gen import KnowledgeGenerator
+from skill_anything.grounding import split_sections_for_generation, split_sentences
 from skill_anything.interactive.quiz_runner import QuizRunner
 from skill_anything.linting import SkillLinter
 from skill_anything.models import (
     Difficulty,
+    Flashcard,
     GlossaryEntry,
     KnowledgeChunk,
+    PracticeExercise,
     QuestionType,
     QuizQuestion,
     Section,
     SkillPack,
+    SourceCitation,
     SourceType,
     slugify,
 )
@@ -409,3 +417,343 @@ def test_agent_skill_scripts_end_to_end(sample_pack: SkillPack, tmp_path: Path):
         check=False,
     )
     assert p_val.returncode == 0, p_val.stdout + p_val.stderr
+
+
+# ----------------------------------------------------------------------
+# Upgraded WebExporter, --lang multilingual + CJK, Agent Skill v1.1.0, Live Demo
+# ----------------------------------------------------------------------
+
+
+def test_upgraded_web_exporter_features_version_and_xss_safety(tmp_path: Path):
+    cit = SourceCitation(
+        section="Intro",
+        locator="p. 1",
+        excerpt="Self-attention connects all positions with O(1) sequential ops.",
+    )
+    pack = SkillPack(
+        title="XSS </script> & Tables Pack",
+        source_type=SourceType.TEXT,
+        source_ref="notes.md",
+        summary="Covers **self-attention** and `O(1)` scaling.",
+        detailed_notes="### Code\n\n```python\nprint('hi')\n```\n\n> Quoted line\n",
+        cheat_sheet="| Layer | Ops |\n|:---|:---|\n| Self-Attention | `O(1)` |\n",
+        quiz_questions=[
+            QuizQuestion(
+                question="Which layer uses O(1) sequential ops?",
+                options=["A) RNN", "B) Self-Attention", "C) LSTM", "D) GRU"],
+                answer="B) Self-Attention",
+                explanation="All pairs connect directly.",
+                difficulty=Difficulty.EASY,
+                question_type=QuestionType.MULTIPLE_CHOICE,
+                citation=cit,
+            )
+        ],
+        flashcards=[
+            Flashcard(front="Seq ops?", back="O(1)", tags=["complexity"], citation=cit),
+        ],
+        practice_exercises=[
+            PracticeExercise(
+                title="Derive complexity",
+                description="Compute attention ops.",
+                solution="O(n^2 d)",
+                citation=cit,
+            )
+        ],
+    )
+    out_html = WebExporter().export(pack, tmp_path)
+    content = out_html.read_text(encoding="utf-8")
+
+    assert f"Skill-Anything v{skill_anything.__version__}" in content
+    assert "https://github.com/SYuan03/Skill-Anything" in content
+    assert "optionMatchesAnswer" in content
+    assert "q-missed-btn" in content
+    assert 'data-rate="mastered"' in content
+    assert "splitTableRow" in content
+    assert "code-block" in content
+    assert "Verified citations:" in content
+    assert "inline((p.summary" in content
+    assert "<script src=" not in content
+    assert "<link rel=" not in content
+    assert "\\u003c/script\\u003e" in content
+
+
+def test_cjk_sentence_and_chunk_splitting_and_offline_generation(tmp_path: Path):
+    cjk_text = (
+        "分布式系统由多个通过网络通信的独立节点组成。"
+        "由于网络可能发生延迟或分区，节点之间必须依赖共识算法达成一致！"
+        "Raft 通过领导者选举和日志复制简化了共识流程？"
+        "每个任期最多只会选出一个领导者来接收客户端写请求。"
+    )
+    sents = split_sentences(cjk_text)
+    assert len(sents) == 4
+    assert sents[0].endswith("。")
+    assert sents[1].endswith("！")
+    assert sents[2].endswith("？")
+
+    long_cjk = cjk_text * 40
+    sec = Section(
+        id="sec-cjk",
+        title="第一章 分布式共识",
+        chunks=[KnowledgeChunk(content=long_cjk, section="第一章 分布式共识", chunk_index=0)],
+    )
+    windows = split_sections_for_generation([sec], max_chars=300)
+    assert len(windows) > 1
+    assert all(w.total_chars <= 300 for w in windows)
+    assert all(w.content.rstrip()[-1] in "。！？" for w in windows[:-1])
+    reconstructed = "".join(w.content for w in windows)
+    assert "分布式系统由多个通过网络通信的独立节点组成。" in reconstructed
+    assert "每个任期最多只会选出一个领导者来接收客户端写请求。" in reconstructed
+
+    # Offline end-to-end generation on pure CJK text should not crash or drop sentences.
+    src = tmp_path / "cjk.md"
+    src.write_text(f"# 分布式共识\n\n{cjk_text}\n", encoding="utf-8")
+    runner = CliRunner()
+    out_dir = tmp_path / "out_cjk"
+    res = runner.invoke(app, ["text", str(src), "-o", str(out_dir), "--lang", "zh"])
+    assert res.exit_code == 0, res.output
+    data = yaml.safe_load((out_dir / "cjk.yaml").read_text(encoding="utf-8"))
+    assert data["metadata"]["language"] == "zh"
+    assert data["summary"]
+    assert data["quiz_questions"]
+
+
+def test_language_instruction_and_cli_lang_cross_lingual_grounding(monkeypatch, tmp_path: Path):
+    assert language_instruction("auto") == ""
+    zh_inst = language_instruction("zh")
+    assert "Simplified Chinese" in zh_inst
+    assert "evidence" in zh_inst
+    assert "True" in zh_inst and "False" in zh_inst
+
+    quote = "Consistent hashing minimizes key remapping when cluster nodes join or leave."
+    seen_prompts: list[str] = []
+
+    def fake_chat(messages, **kwargs):
+        prompt = messages[0]["content"]
+        seen_prompts.append(prompt)
+        if '"cheat_sheet"' in prompt:
+            return json.dumps(
+                {
+                    "summary": "一致性哈希用于在节点扩缩容时最小化键重映射。",
+                    "key_concepts": ["一致性哈希：减少扩缩容数据迁移"],
+                    "cheat_sheet": "将节点与键映射到同一哈希环。",
+                    "takeaways": ["使用虚拟节点均衡负载"],
+                    "learning_path": {"prerequisites": [], "next_steps": [], "resources": []},
+                }
+            )
+        if '"question"' in prompt:
+            return json.dumps(
+                [
+                    {
+                        "question": "一致性哈希在集群节点增删时是否能最小化键的重映射？",
+                        "type": "true_false",
+                        "answer": "True",
+                        "explanation": "只有相邻区间的键需要迁移。",
+                        "difficulty": "easy",
+                        "evidence": quote,
+                    }
+                ]
+            )
+        if '"front"' in prompt:
+            return json.dumps(
+                [
+                    {
+                        "front": "一致性哈希的核心优势是什么？",
+                        "back": "在节点加入或离开时最小化键重映射。",
+                        "tags": ["hashing"],
+                        "evidence": quote,
+                    }
+                ]
+            )
+        if '"hints"' in prompt:
+            return json.dumps(
+                [
+                    {
+                        "title": "设计虚拟节点哈希环",
+                        "description": "为一个 4 节点缓存集群设计一致性哈希环。",
+                        "type": "design",
+                        "difficulty": "medium",
+                        "hints": ["为每个物理节点分配多个虚拟节点"],
+                        "solution": "使用有序环结构并顺时针查找最近节点。",
+                        "evidence": quote,
+                    }
+                ]
+            )
+        return json.dumps(
+            {
+                "summary": "一致性哈希简介。",
+                "key_concepts": ["一致性哈希：最小化键迁移"],
+                "glossary": [{"term": "一致性哈希", "definition": "减少节点变动重映射的哈希策略"}],
+                "notes": "### 一致性哈希\n- 最小化键重映射。",
+                "evidence": [quote],
+            }
+        )
+
+    monkeypatch.setattr("skill_anything.llm.is_available", lambda: True)
+    monkeypatch.setattr("skill_anything.llm.chat", fake_chat)
+
+    src = tmp_path / "hashing.md"
+    src.write_text(f"# Consistent Hashing\n\n{quote}\n", encoding="utf-8")
+    out_dir = tmp_path / "out_lang"
+
+    runner = CliRunner()
+    res = runner.invoke(app, ["text", str(src), "-o", str(out_dir), "--lang", "zh"])
+    assert res.exit_code == 0, res.output
+    assert any("Simplified Chinese" in p for p in seen_prompts)
+
+    # Strict audit must pass: prose is Chinese while verbatim evidence stays English!
+    audit_res = runner.invoke(app, ["audit", str(out_dir / "hashing.yaml"), "--strict"])
+    assert audit_res.exit_code == 0, audit_res.output
+
+    # Switching --lang en on the same output dir must NOT reuse the --lang zh cache entries.
+    calls_before = len(seen_prompts)
+    res_en = runner.invoke(app, ["text", str(src), "-o", str(out_dir), "--lang", "en"])
+    assert res_en.exit_code == 0, res_en.output
+    assert len(seen_prompts) > calls_before
+
+
+def test_agent_skill_v11_render_outputs_and_strict_quote_validation(tmp_path: Path):
+    quote = "Transformers rely entirely on self-attention to draw global dependencies."
+    sections_path = tmp_path / "sections.json"
+    sections_path.write_text(
+        json.dumps(
+            {
+                "title": "Transformer Intro",
+                "sections": [
+                    {"id": "sec-001", "title": "Intro", "content": quote}
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    good_pack = {
+        "title": "Transformer Intro",
+        "source_type": "text",
+        "source_ref": "intro.md",
+        "summary": "Transformers use **self-attention** with `O(1)` sequential steps.",
+        "detailed_notes": "### Architecture\n\n```python\nattn = softmax(q @ k.T)\n```\n",
+        "key_concepts": ["Self-Attention: global dependency modeling"],
+        "glossary": [{"term": "Self-Attention", "definition": "Global token interaction"}],
+        "cheat_sheet": "| Layer | Ops |\n|:---|:---|\n| Self-Attention | `O(1)` |\n",
+        "takeaways": ["Use self-attention for parallelism"],
+        "quiz_questions": [
+            {
+                "question": "What do Transformers rely on for global dependencies?",
+                "type": "multiple_choice",
+                "difficulty": "easy",
+                "options": [
+                    "A) Self-attention",
+                    "B) Recurrence",
+                    "C) Pooling",
+                    "D) Decision trees",
+                ],
+                "answer": "A) Self-attention",
+                "explanation": "They replace recurrence with self-attention.",
+                "source": {"section": "Intro", "locator": "p. 1", "excerpt": quote},
+            }
+        ],
+        "flashcards": [
+            {
+                "front": "How do Transformers model global dependencies?",
+                "back": "Entirely via self-attention.",
+                "tags": ["attention"],
+                "source": {"section": "Intro", "locator": "p. 1", "excerpt": quote},
+            }
+        ],
+        "practice_exercises": [
+            {
+                "title": "Explain self-attention",
+                "description": "Summarize why Transformers drop recurrence.",
+                "difficulty": "easy",
+                "hints": ["Think about parallelization"],
+                "solution": "Self-attention connects all positions directly.",
+                "source": {"section": "Intro", "locator": "p. 1", "excerpt": quote},
+            }
+        ],
+        "learning_path": {"prerequisites": ["Linear algebra"], "next_steps": ["Multi-head attention"]},
+    }
+    good_json = tmp_path / "good.json"
+    good_json.write_text(json.dumps(good_pack, ensure_ascii=False), encoding="utf-8")
+
+    # 1. Strict verbatim quote validation succeeds on real quote
+    val_ok = subprocess.run(
+        [
+            sys.executable,
+            str(AGENT_SKILL_DIR / "scripts" / "validate_pack.py"),
+            str(good_json),
+            "--source-sections",
+            str(sections_path),
+            "--strict",
+            "--json",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert val_ok.returncode == 0, val_ok.stdout + val_ok.stderr
+    val_report = json.loads(val_ok.stdout)
+    assert val_report["ok"] is True
+    assert val_report["metrics"]["citation_coverage"] == 1.0
+
+    # 2. Strict verbatim quote validation FAILS on fabricated quote
+    bad_pack = json.loads(json.dumps(good_pack))
+    bad_pack["quiz_questions"][0]["source"]["excerpt"] = "This quote never existed in the source document."
+    bad_json = tmp_path / "bad.json"
+    bad_json.write_text(json.dumps(bad_pack), encoding="utf-8")
+    val_fail = subprocess.run(
+        [
+            sys.executable,
+            str(AGENT_SKILL_DIR / "scripts" / "validate_pack.py"),
+            str(bad_json),
+            "--source-sections",
+            str(sections_path),
+            "--strict",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert val_fail.returncode == 1
+    assert "not found verbatim" in (val_fail.stdout + val_fail.stderr)
+
+    # 3. render_outputs.py --format all emits .md, -site/index.html, -anki.tsv, and lint-clean child SKILL.md
+    render_out = tmp_path / "rendered"
+    ren = subprocess.run(
+        [
+            sys.executable,
+            str(AGENT_SKILL_DIR / "scripts" / "render_outputs.py"),
+            str(good_json),
+            "--output",
+            str(render_out),
+            "--format",
+            "all",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert ren.returncode == 0, ren.stdout + ren.stderr
+    assert (render_out / "transformer-intro.md").exists()
+    site_html = (render_out / "transformer-intro-site" / "index.html").read_text(encoding="utf-8")
+    assert "Verified citations:" in site_html
+    assert "optionMatchesAnswer" in site_html
+    assert "https://github.com/SYuan03/Skill-Anything" in site_html
+    assert (render_out / "transformer-intro-anki.tsv").exists()
+    child_skill = render_out / "transformer-intro"
+    assert (child_skill / "SKILL.md").exists()
+    child_lint = SkillLinter().lint(str(child_skill))
+    assert child_lint.ok, f"Child skill lint errors: {child_lint.errors}"
+
+
+def test_live_demo_and_svg_assets_are_valid():
+    live_demo = REPO_ROOT / "assets" / "live-demo" / "index.html"
+    assert live_demo.exists()
+    html_text = live_demo.read_text(encoding="utf-8")
+    assert 'id="pack-data" type="application/json"' in html_text
+    assert "<script src=" not in html_text
+    assert "<link rel=" not in html_text
+    assert "Attention Is All You Need" in html_text
+
+    # Every SVG asset must parse as valid XML so browsers never silently fail to load them.
+    for svg_path in sorted((REPO_ROOT / "assets").glob("*.svg")):
+        ET.parse(svg_path)

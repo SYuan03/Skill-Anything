@@ -8,12 +8,19 @@ import re
 from pathlib import Path
 
 from skill_anything.generators._budget import allocate_quota
-from skill_anything.generators._concurrent import LLMCache, cache_key, map_llm, resolve_fast_model
+from skill_anything.generators._concurrent import (
+    LLMCache,
+    cache_key,
+    language_instruction,
+    map_llm,
+    resolve_fast_model,
+)
 from skill_anything.grounding import (
     citation_for_chunk,
     citation_from_evidence,
     dedupe_by_text,
     split_sections_for_generation,
+    split_sentences,
 )
 from skill_anything.models import Flashcard, KnowledgeChunk, Section
 
@@ -64,10 +71,12 @@ class FlashcardGenerator:
         cache_dir: Path | None = None,
         concurrency: int = 4,
         fast_model: str | None = None,
+        language: str = "auto",
     ) -> None:
         self.cache_dir = cache_dir
         self.concurrency = concurrency
         self.fast_model = fast_model
+        self.language = language
         self.diagnostics: dict[str, int | str] = {"mode": "not-run", "requested": 0, "accepted": 0, "rejected": 0}
 
     def generate(
@@ -118,15 +127,21 @@ class FlashcardGenerator:
         cache = LLMCache(self.cache_dir / "flashcards" if self.cache_dir else None)
         targets = [s for s in sections if quotas.get(s.id, 0) > 0]
 
-        def per_section(section: Section) -> list[dict] | None:
-            n = quotas.get(section.id, 0)
-            prompt = _FLASHCARD_PROMPT.format(
-                count=n,
-                section_title=section.title,
-                content=section.content[:5000],
+        lang_suffix = language_instruction(self.language)
+
+        def build_prompt(section: Section) -> str:
+            return (
+                _FLASHCARD_PROMPT.format(
+                    count=quotas.get(section.id, 0),
+                    section_title=section.title,
+                    content=section.content[:5000],
+                )
+                + lang_suffix
             )
+
+        def per_section(section: Section) -> list[dict] | None:
             raw = chat(
-                [{"role": "user", "content": prompt}],
+                [{"role": "user", "content": build_prompt(section)}],
                 temperature=0.3,
                 max_tokens=2048,
                 model=fast_model,
@@ -141,11 +156,7 @@ class FlashcardGenerator:
             concurrency=self.concurrency,
             cache=cache,
             key_fn=lambda s: cache_key(
-                _FLASHCARD_PROMPT.format(
-                    count=quotas.get(s.id, 0),
-                    section_title=s.title,
-                    content=s.content[:5000],
-                ),
+                build_prompt(s),
                 fast_model,
                 FLASHCARD_PROMPT_VERSION,
             ),
@@ -262,7 +273,7 @@ class FlashcardGenerator:
         for chunk in chunks:
             if len(cards) >= max_cards:
                 break
-            sentences = [s.strip() for s in re.split(r"[.!?]", chunk.content) if len(s.strip()) > 15]
+            sentences = split_sentences(chunk.content, min_chars=12)
             for sentence in sentences[:3]:
                 if len(cards) >= max_cards:
                     break

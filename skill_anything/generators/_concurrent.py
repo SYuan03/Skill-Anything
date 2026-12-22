@@ -37,6 +37,37 @@ T = TypeVar("T")
 R = TypeVar("R")
 
 
+_LANGUAGE_LABELS = {
+    "en": "English",
+    "zh": "Simplified Chinese",
+    "zh-cn": "Simplified Chinese",
+    "zh-hans": "Simplified Chinese",
+    "zh-tw": "Traditional Chinese",
+    "zh-hant": "Traditional Chinese",
+    "ja": "Japanese",
+    "ko": "Korean",
+    "es": "Spanish",
+    "fr": "French",
+    "de": "German",
+    "pt": "Portuguese",
+}
+
+
+def language_instruction(language: str | None) -> str:
+    """Return an optional prompt suffix steering output language while preserving verbatim quotes."""
+    norm = (language or "").strip()
+    if not norm or norm.lower() == "auto":
+        return ""
+    label = _LANGUAGE_LABELS.get(norm.lower(), norm)
+    return (
+        f"\nLanguage requirement: Write all prose, summaries, notes, key concepts, glossary "
+        f"definitions, questions, options, answers, explanations, flashcards, and exercises in "
+        f'{label}. Keep JSON keys, enum fields (difficulty/type), true_false answers ("True"/"False"), '
+        f'and every "evidence" quote verbatim in the original source language so quotes match '
+        f"the source text exactly.\n"
+    )
+
+
 def resolve_fast_model(override: str | None = None) -> str:
     """Pick the 'fast' model for per-section work.
 

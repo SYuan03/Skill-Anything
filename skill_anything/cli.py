@@ -48,12 +48,15 @@ def _show_banner() -> None:
     console.print(_BANNER.format(version=__version__))
 
 
-def _make_engine(output: str, concurrency: int, no_cache: bool) -> Engine:
+def _make_engine(
+    output: str, concurrency: int, no_cache: bool, language: str = "auto"
+) -> Engine:
     """Build an engine whose cache follows the selected output directory."""
     return Engine(
         concurrency=concurrency,
         cache_enabled=not no_cache,
         cache_dir=Path(output) / ".skill-anything",
+        language=language,
     )
 
 
@@ -262,6 +265,9 @@ def pdf(
     format: str = typer.Option(
         "study", "--format", "-f", help="Output: study, skill, web, anki, or all"
     ),
+    lang: str = typer.Option(
+        "auto", "--lang", "-l", help="Output language: auto, en, zh, ja, ... (keeps evidence verbatim)"
+    ),
     concurrency: int = typer.Option(6, "--concurrency", "-c", help="Concurrent LLM calls"),
     no_cache: bool = typer.Option(False, "--no-cache", help="Disable per-section LLM cache (v0.3)"),
 ) -> None:
@@ -270,7 +276,7 @@ def pdf(
     console.print(f"[bold]Parsing PDF:[/bold] [cyan]{path}[/cyan]")
     console.print("[dim]Extracting -> Notes -> Quiz -> Flashcards -> Exercises...[/dim]\n")
     try:
-        engine = _make_engine(output, concurrency, no_cache)
+        engine = _make_engine(output, concurrency, no_cache, lang)
         pack = engine.from_pdf(path, title=title)
         engine.write(pack, output, format=format)
         _show_result(pack, Path(output), format=format)
@@ -288,6 +294,9 @@ def video(
     format: str = typer.Option(
         "study", "--format", "-f", help="Output: study, skill, web, anki, or all"
     ),
+    lang: str = typer.Option(
+        "auto", "--lang", "-l", help="Output language: auto, en, zh, ja, ... (keeps evidence verbatim)"
+    ),
     concurrency: int = typer.Option(6, "--concurrency", "-c", help="Concurrent LLM calls"),
     no_cache: bool = typer.Option(False, "--no-cache", help="Disable per-section LLM cache (v0.3)"),
 ) -> None:
@@ -296,7 +305,7 @@ def video(
     console.print(f"[bold]Parsing video:[/bold] [cyan]{source}[/cyan]")
     console.print("[dim]Transcript -> Notes -> Quiz -> Flashcards -> Exercises...[/dim]\n")
     try:
-        engine = _make_engine(output, concurrency, no_cache)
+        engine = _make_engine(output, concurrency, no_cache, lang)
         pack = engine.from_video(source, title=title)
         engine.write(pack, output, format=format)
         _show_result(pack, Path(output), format=format)
@@ -314,6 +323,9 @@ def web(
     format: str = typer.Option(
         "study", "--format", "-f", help="Output: study, skill, web, anki, or all"
     ),
+    lang: str = typer.Option(
+        "auto", "--lang", "-l", help="Output language: auto, en, zh, ja, ... (keeps evidence verbatim)"
+    ),
     concurrency: int = typer.Option(6, "--concurrency", "-c", help="Concurrent LLM calls"),
     no_cache: bool = typer.Option(False, "--no-cache", help="Disable per-section LLM cache (v0.3)"),
 ) -> None:
@@ -322,7 +334,7 @@ def web(
     console.print(f"[bold]Fetching:[/bold] [cyan]{url}[/cyan]")
     console.print("[dim]Scraping -> Notes -> Quiz -> Flashcards -> Exercises...[/dim]\n")
     try:
-        engine = _make_engine(output, concurrency, no_cache)
+        engine = _make_engine(output, concurrency, no_cache, lang)
         pack = engine.from_web(url, title=title)
         engine.write(pack, output, format=format)
         _show_result(pack, Path(output), format=format)
@@ -340,6 +352,9 @@ def text(
     format: str = typer.Option(
         "study", "--format", "-f", help="Output: study, skill, web, anki, or all"
     ),
+    lang: str = typer.Option(
+        "auto", "--lang", "-l", help="Output language: auto, en, zh, ja, ... (keeps evidence verbatim)"
+    ),
     concurrency: int = typer.Option(6, "--concurrency", "-c", help="Concurrent LLM calls"),
     no_cache: bool = typer.Option(False, "--no-cache", help="Disable per-section LLM cache (v0.3)"),
 ) -> None:
@@ -348,7 +363,7 @@ def text(
     console.print(f"[bold]Parsing text:[/bold] [cyan]{source[:80]}[/cyan]")
     console.print("[dim]Extracting -> Notes -> Quiz -> Flashcards -> Exercises...[/dim]\n")
     try:
-        engine = _make_engine(output, concurrency, no_cache)
+        engine = _make_engine(output, concurrency, no_cache, lang)
         pack = engine.from_text(source, title=title)
         engine.write(pack, output, format=format)
         _show_result(pack, Path(output), format=format)
@@ -366,6 +381,9 @@ def audio(
     format: str = typer.Option(
         "study", "--format", "-f", help="Output: study, skill, web, anki, or all"
     ),
+    lang: str = typer.Option(
+        "auto", "--lang", "-l", help="Output language: auto, en, zh, ja, ... (keeps evidence verbatim)"
+    ),
     concurrency: int = typer.Option(6, "--concurrency", "-c", help="Concurrent LLM calls"),
     no_cache: bool = typer.Option(False, "--no-cache", help="Disable per-section LLM cache (v0.3)"),
 ) -> None:
@@ -374,7 +392,7 @@ def audio(
     console.print(f"[bold]Transcribing audio:[/bold] [cyan]{path}[/cyan]")
     console.print("[dim]Transcribing -> Notes -> Quiz -> Flashcards -> Exercises...[/dim]\n")
     try:
-        engine = _make_engine(output, concurrency, no_cache)
+        engine = _make_engine(output, concurrency, no_cache, lang)
         pack = engine.from_audio(path, title=title)
         engine.write(pack, output, format=format)
         _show_result(pack, Path(output), format=format)
@@ -395,6 +413,9 @@ def auto(
     format: str = typer.Option(
         "study", "--format", "-f", help="Output: study, skill, web, anki, or all"
     ),
+    lang: str = typer.Option(
+        "auto", "--lang", "-l", help="Output language: auto, en, zh, ja, ... (keeps evidence verbatim)"
+    ),
     concurrency: int = typer.Option(6, "--concurrency", "-c", help="Concurrent LLM calls"),
     no_cache: bool = typer.Option(False, "--no-cache", help="Disable per-section LLM cache (v0.3)"),
 ) -> None:
@@ -403,7 +424,7 @@ def auto(
     console.print(f"[bold]Auto-detecting:[/bold] [cyan]{source[:80]}[/cyan]")
     console.print("[dim]Detecting -> Extracting -> Generating study pack...[/dim]\n")
     try:
-        engine = _make_engine(output, concurrency, no_cache)
+        engine = _make_engine(output, concurrency, no_cache, lang)
         pack = engine.from_source(source, title=title)
         engine.write(pack, output, format=format)
         _show_result(pack, Path(output), format=format)
@@ -421,6 +442,9 @@ def repo(
     format: str = typer.Option(
         "study", "--format", "-f", help="Output: study, skill, web, anki, or all"
     ),
+    lang: str = typer.Option(
+        "auto", "--lang", "-l", help="Output language: auto, en, zh, ja, ... (keeps evidence verbatim)"
+    ),
     concurrency: int = typer.Option(6, "--concurrency", "-c", help="Concurrent LLM calls"),
     no_cache: bool = typer.Option(False, "--no-cache", help="Disable per-section LLM cache (v0.3)"),
 ) -> None:
@@ -429,7 +453,7 @@ def repo(
     console.print(f"[bold]Scanning repository:[/bold] [cyan]{source}[/cyan]")
     console.print("[dim]Docs-first scan -> Notes -> Quiz -> Flashcards -> Exercises...[/dim]\n")
     try:
-        engine = _make_engine(output, concurrency, no_cache)
+        engine = _make_engine(output, concurrency, no_cache, lang)
         pack = engine.from_repo(source, title=title)
         engine.write(pack, output, format=format)
         _show_result(pack, Path(output), format=format)

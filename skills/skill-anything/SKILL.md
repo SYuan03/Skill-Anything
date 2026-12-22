@@ -2,132 +2,127 @@
 name: skill-anything
 description: >-
   Turn any source—PDFs, YouTube or local videos, webpages, audio lectures,
-  Markdown notes, code repositories, or even a bare topic—into a structured
-  12-section study pack with notes, glossary, cheat sheet, 6-type quizzes,
-  SM-2 spaced-repetition flashcards, hands-on exercises, visual concept maps,
-  optional audio study briefings, and exportable SKILL.md packages. Use when
-  the user wants to learn or study a document, repo, lecture, article, or
-  topic, generate quizzes or flashcards, run spaced-repetition review, or
-  package source material as an AI agent skill.
+  Markdown notes, code repositories, or a bare topic—into a grounded,
+  citation-verified study pack with a single-file interactive HTML learning
+  site, Anki flashcard deck, 12-section study guide, 6-type quizzes, SM-2
+  spaced repetition, visual concept map, optional spoken audio briefing, and
+  exportable SKILL.md package. Use when the user wants to learn or study any
+  document, repo, lecture, article, or topic, quiz themselves, export to Anki,
+  or share an offline learning site.
 license: MIT
-version: "1.0.0"
+version: "1.1.0"
 metadata:
   author: SYuan03
   repository: https://github.com/SYuan03/Skill-Anything
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Skill-Anything
 
-Convert any source material—or even a single topic prompt—into a complete, active-recall study pack and optional reusable `SKILL.md` artifact, directly inside your agent with zero personal API keys required.
+Convert any source material—or even a bare topic prompt—into a **citation-verified, multi-format learning system** directly inside your AI agent, with zero personal API keys required.
 
-## Capabilities & Modes
+## What You Deliver
 
-1. **Ingest Any Source**:
-   - **Local files**: PDFs, Markdown/text, `.srt`/`.vtt` transcripts, local audio, code repositories, or existing `SKILL.md` directories.
-   - **URLs & Topics**: Web articles, YouTube videos, public GitHub repos, or bare topics (researched live with citations when research tools are available).
-2. **Generate a 12-Section Study Pack**:
-   - Summary, Visual Concept Map (Flux image or Mermaid diagram), Outline/Timeline, Detailed Section Notes, Key Concepts, Glossary, One-Page Cheat Sheet, Actionable Takeaways, 6-Type Quiz (20–40 questions), Spaced-Repetition Flashcards (25–50 cards), Hands-On Exercises, and Learning Path.
-3. **Interactive Active Recall in Chat**:
-   - Run graded quizzes (6 cognitive levels, A–F grading) and persistent **SM-2 spaced-repetition** flashcard sessions using `scripts/study_session.py`.
-4. **Optional Multimodal Upgrades (Agensi Hosted Tools)**:
-   - **Perplexity & Exa**: Live web research, deep citations, and page extraction for topic-only packs or learning-path enrichment.
-   - **Flux**: High-resolution visual concept map diagrams.
-   - **ElevenLabs**: Lecture audio transcription (Scribe) and narrated audio study briefings / spoken flashcard reviews.
-5. **Export as a Reusable Child Skill**:
-   - Optionally package the generated study pack as a standalone `SKILL.md` directory (`references/`, `assets/`, `scripts/`) ready for Claude Code, Codex, Cursor, or Agensi.
+1. **Grounded, Zero-Hallucination Study Data (`<slug>.json` / `.yaml`)**:
+   - Every quiz question, flashcard, and exercise carries a **verbatim source quote** (`source.excerpt`) verified locally against the source via `scripts/validate_pack.py --strict`.
+2. **Shareable Offline Interactive Learning Site (`<slug>-site/index.html`)**:
+   - Single-file HTML with clickable auto-graded quizzes, missed-question retry, difficulty/tag filters, flip flashcards, keyboard shortcuts, full Markdown tables & code blocks, search, and dark mode—zero external dependencies.
+3. **Import-Ready Anki Deck (`<slug>-anki.tsv`)**:
+   - UTF-8 TSV with HTML fields, tags, and source citations—ready for Anki in one click.
+4. **12-Section Study Guide (`<slug>.md`) & Optional Child `SKILL.md`**:
+   - Executive summary, concept map, outline, section-by-section detailed notes, key concepts, glossary, cheat sheet, takeaways, 6-type quiz, flashcards, exercises, and learning path.
+5. **Interactive SM-2 Spaced Repetition in Chat**:
+   - Persistent SM-2 scheduling and quiz grading via `scripts/study_session.py`.
+6. **Optional Agensi Hosted Tools Upgrades** (configured on Agensi; user approves per-call pricing):
+   - **Research (Perplexity / Exa)**: Live cited research for topic-only packs or clean URL extraction.
+   - **Visual Concept Map (Flux)**: Printable concept map diagram PNG.
+   - **Audio (ElevenLabs)**: Lecture transcription (Scribe) and 2–3 minute narrated study briefings / commute podcasts.
 
 ## Workflow
 
-Follow these steps in order whenever the user invokes this skill.
+Follow these steps in order whenever this skill is triggered.
 
-### Step 1: Identify Input & Desired Outputs
+### Step 1: Clarify Source, Target Language & Formats
 
 Determine:
-- **Source**: File path, folder/repo path, URL, pasted text, or a bare topic to research.
-- **Output mode** (default: `study`):
-  - `study`: `<slug>.md` (12-section study guide) + `<slug>.json` or `<slug>.yaml` (structured data for quizzes/review) + optional concept map & audio briefing.
-  - `skill`: Standalone exported `<slug>/` directory (`SKILL.md`, `references/`, `assets/`, `scripts/`).
-  - `all`: Both study pack and exported child skill.
-- **Optional Agensi tools**: If the user wants live topic research, a Flux concept map image, audio transcription, or an ElevenLabs spoken study briefing, check tool availability first (see `references/agensi-tools.md`). Always state estimated per-call tool usage and get user approval before invoking paid tools.
+- **Source**: Local file (PDF, Markdown/text, `.srt`/`.vtt`, audio), local repo, existing `SKILL.md`, URL, pasted text, or a bare topic to research.
+- **Output language** (default: match source): Users can ask for cross-lingual packs (e.g., English paper -> Chinese study pack). Always keep `source.excerpt` quotes **verbatim in the original source language** so local verification succeeds.
+- **Output formats** (default: `all` or user preference): `study` (`.md`), `web` (`index.html` offline interactive site), `anki` (`-anki.tsv`), `skill` (child `SKILL.md` folder), or `all`.
+- **Optional hosted tools**: If the user wants topic research, a Flux concept map image, audio transcription, or an ElevenLabs spoken study briefing, consult `references/agensi-tools.md` and state the planned tool calls for user approval before invoking any paid tool.
 
 ### Step 2: Extract Structured Sections
 
-Do **not** truncate long sources into a single summary pass. Break the source into coherent sections first:
+Never silently truncate a long source. Extract coherent sections first:
 
-- **Local files, subtitles, repos, or existing skills**: Run the bundled extractor script to get clean JSON sections:
+- **Local files, subtitles, code repos, or existing skills**:
   ```bash
   python scripts/extract_source.py "<source-path>" --output "<work-dir>/sections.json"
   ```
 - **Web URLs or bare topics**:
-  - If connected to Agensi MCP, consult `references/agensi-tools.md` and use `find_tools` to locate **Exa** (for web extraction/search) and **Perplexity** (for cited synthesis).
-  - Otherwise, use your built-in web reader/search or ask the user to paste/provide the text.
+  - Use connected Agensi search/extraction tools (Perplexity / Exa, see `references/agensi-tools.md`) or native web reader/search, and save the gathered sections to `<work-dir>/sections.json` so verbatim citation verification still works.
 - **Audio files** (`.mp3`, `.wav`, `.m4a`, `.flac`, `.ogg`):
-  - If connected to Agensi MCP, use `find_tools` for **ElevenLabs** speech-to-text (Scribe) to transcribe with timestamps.
-  - Otherwise, if the `skill-anything` CLI (`sa`) or local Whisper is installed, use it; or ask the user for a transcript/subtitle file.
+  - Use connected ElevenLabs speech-to-text (Scribe) on Agensi, or ask for a `.srt`/`.vtt` transcript.
 
-### Step 3: Map-Reduce Synthesis (Section-Aware, Zero Truncation)
+### Step 3: Grounded Map-Reduce Synthesis
 
-Read `references/study-pack-schema.md` before generating content.
+Read `references/study-pack-schema.md` before writing the pack JSON.
 
-1. **Map (per section)**: For each extracted section, produce:
-   - Concise section summary (120–200 words)
-   - Self-contained structured notes (`###` subheadings, bullets, formulas, examples)
-   - 2–5 key concepts and 2–6 domain glossary terms
-   - Proportional quota of quiz questions, flashcards, and exercises so **every section is covered** (never stop after chapter 1–2).
-2. **Reduce (whole document)**: Combine all section summaries, deduplicate the glossary, and synthesize:
-   - Global 300–500 word executive summary
-   - Top 10–15 ranked key concepts (foundational to advanced)
-   - Dense one-page Markdown cheat sheet
-   - 5–10 verb-first actionable takeaways
-   - Learning path (prerequisites, next steps, recommended resources—enriched with citations if Perplexity/Exa is available)
-   - Assemble `detailed_notes` deterministically in reading order from every section's notes.
+1. **Map (per section)**: Process every section (never drop later chapters) to extract:
+   - Section summary, structured notes (`###` subheadings, tables, formulas, code), 2–5 key concepts, domain glossary terms, and verbatim supporting quotes.
+   - Proportional quota of quiz questions (mix of 6 types), atomic flashcards, and hands-on exercises—each with a short verbatim `source` citation (`section`, `locator`, `excerpt`) copied directly from that section.
+2. **Reduce (whole document)**: Synthesize the global executive summary, ranked key concepts, dense Markdown cheat sheet, actionable takeaways, learning path (only citing real sources), and assemble `detailed_notes` in reading order.
+3. Save the structured pack as `<output-dir>/<slug>.json`.
 
-### Step 4: Visual Concept Map & Optional Audio Briefing
+### Step 4: Verify Grounding & Audit Quality
+
+Run deterministic verification against the extracted sections before rendering final outputs:
+
+```bash
+python scripts/validate_pack.py "<output-dir>/<slug>.json" --source-sections "<work-dir>/sections.json" --strict
+```
+
+Fix or replace any item whose `source.excerpt` fails verbatim matching or fails schema rules (e.g., MCQ must have 4 distinct options; `true_false` answer must be `"True"` or `"False"`).
+
+### Step 5: Optional Visual Concept Map & Audio Study Briefing
 
 - **Concept Map**:
-  - If the user approves using **Flux** via Agensi (`references/agensi-tools.md`), generate a clean minimal white-background concept map image saved to `<output-dir>/<slug>-concept-map.png` (and `<output-dir>/<slug>/assets/concept-map.png` when exporting a skill).
-  - Otherwise (or in addition), embed a clean `mermaid` `flowchart TD` concept map directly in the `## Concept Map` section of the Markdown study guide so there is always a visual diagram.
+  - If connected to an image model (e.g., Flux on Agensi) and approved by the user, generate `<output-dir>/<slug>-concept-map.png`.
+  - Otherwise, include a clean `mermaid` `flowchart TD` diagram in the notes/overview so the learner always gets a visual map.
 - **Spoken Study Briefing (Optional)**:
-  - If the user asks for an audio summary, commute briefing, or spoken flashcard drill and approves **ElevenLabs** via Agensi (`references/agensi-tools.md`), script a tight 2–4 minute narration from the executive summary + key takeaways and render it via ElevenLabs TTS.
+  - If requested and approved, use connected ElevenLabs TTS on Agensi to turn a tight 300–500 word executive briefing script into `<output-dir>/<slug>-briefing.mp3` (see `references/agensi-tools.md`).
 
-### Step 5: Write & Validate Deliverables
+### Step 6: Render All Shareable Outputs
 
-Read `references/output-templates.md` for exact file layouts and Markdown formatting.
+Run the bundled zero-dependency renderer to produce the Markdown study guide, single-file interactive HTML site, Anki TSV, and optional child `SKILL.md` in one step:
 
-1. Write the structured pack data (`<output-dir>/<slug>.yaml` or `<slug>.json`) and the 12-section Markdown study guide (`<output-dir>/<slug>.md`).
-2. If `format` is `skill` or `all`, write the child skill directory (`<output-dir>/<slug>/SKILL.md`, `references/`, `assets/`, `scripts/`).
-3. Validate the output before finishing:
-   ```bash
-   python scripts/validate_pack.py "<output-dir>/<slug>.yaml"
-   ```
-   (Pass the child skill directory path when validating an exported `SKILL.md` package.)
+```bash
+python scripts/render_outputs.py "<output-dir>/<slug>.json" --output "<output-dir>" --format all
+```
 
-### Step 6: Run Active Recall (Quiz & Spaced-Repetition Review)
+(Pass `--concept-map "<output-dir>/<slug>-concept-map.png"` if a Flux diagram was generated.)
 
-When the user asks to be quizzed or to review flashcards from any generated pack:
+### Step 7: Run Interactive Active Recall (SM-2 & Quiz)
 
-- **Interactive CLI or chat-driven spaced repetition**:
-  ```bash
-  # Check review queue / stats
-  python scripts/study_session.py stats "<pack-file>"
+Offer to start an immediate quiz or SM-2 spaced-repetition flashcard drill right in chat:
 
-  # Pull the next due SM-2 flashcard (JSON output for chat tutoring)
-  python scripts/study_session.py next-card "<pack-file>" --json
+```bash
+python scripts/study_session.py stats "<output-dir>/<slug>.json" --json
+python scripts/study_session.py next-card "<output-dir>/<slug>.json" --json
+python scripts/study_session.py record-review "<output-dir>/<slug>.json" --card-index 0 --rating good
+python scripts/study_session.py quiz-list "<output-dir>/<slug>.json" --count 10 --difficulty hard --json
+python scripts/study_session.py grade "<output-dir>/<slug>.json" --question-index 0 --answer "A"
+```
 
-  # Record the learner's self-rating (again | hard | good | easy)
-  python scripts/study_session.py record-review "<pack-file>" --card-index 0 --rating good
+Ask one question or flashcard at a time, wait for the learner's response, show the verified explanation + source quote, record SM-2 intervals, and summarize weak areas at the end.
 
-  # Pull filtered quiz questions (easy | medium | hard)
-  python scripts/study_session.py quiz-list "<pack-file>" --count 10 --difficulty hard --json
-  ```
-- During chat-based tutoring: ask one question or flashcard front at a time, wait for the user's answer, grade objectively with the explanation, record SM-2 progress for flashcards, and show a final A–F score report and weak-topic summary.
+> **Open-source CLI**: For high-concurrency batch generation across 500-page books, disk caching, and CI `sa audit --strict`, users can also install the companion open-source CLI from [github.com/SYuan03/Skill-Anything](https://github.com/SYuan03/Skill-Anything).
 
 ## Supporting Files
 
-- **`references/study-pack-schema.md`** — Exact schema for all 12 study-pack sections, 6 quiz types, flashcards, exercises, and quality rubrics.
-- **`references/agensi-tools.md`** — Dynamic `find_tools` discovery and execution patterns for Perplexity, Exa, Flux, and ElevenLabs on Agensi, plus offline fallbacks.
-- **`references/output-templates.md`** — Markdown study guide and exported child `SKILL.md` templates.
-- **`scripts/extract_source.py`** — Section-aware local extractor for Markdown/text, subtitles, PDFs, code repos, and `SKILL.md` directories.
-- **`scripts/study_session.py`** — SM-2 spaced-repetition flashcard scheduler and quiz session helper (CLI + agent JSON mode).
-- **`scripts/validate_pack.py`** — Structural validator for generated study packs and exported `SKILL.md` directories.
+- **`references/study-pack-schema.md`** — Full JSON/YAML pack schema (including `source` citation structure), 6 quiz types, flashcards, and exercise rubrics.
+- **`references/agensi-tools.md`** — Using Agensi-attached tools (Perplexity, Exa, Flux, ElevenLabs) with cost transparency and offline fallbacks.
+- **`references/output-templates.md`** — Formatting standards for the 12-section Markdown guide and exported child `SKILL.md`.
+- **`scripts/extract_source.py`** — Local section extractor for Markdown/text, `.srt`/`.vtt`, PDFs, code repos, and `SKILL.md` directories.
+- **`scripts/validate_pack.py`** — Deterministic schema validator & strict verbatim-quote grounding auditor.
+- **`scripts/render_outputs.py`** — Zero-dependency renderer for `.md` study guide, single-file interactive HTML site, Anki `.tsv`, and child `SKILL.md`.
+- **`scripts/study_session.py`** — SM-2 spaced-repetition flashcard scheduler and quiz grader (CLI + agent JSON mode).

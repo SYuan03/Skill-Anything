@@ -174,3 +174,26 @@ When the user requests `--format skill` or `--format all`, emit a standards-comp
 - `description`: Clear summary of what the skill covers and when an agent should trigger it, max 1024 characters.
 - `version`: Semantic version string (e.g., `"1.0.0"`).
 - Escape any literal `|` characters inside Markdown table cells as `\|`.
+
+## 3. Automated Multi-Format Rendering (`scripts/render_outputs.py`)
+
+Prefer running the bundled zero-dependency renderer once `<slug>.json` passes `scripts/validate_pack.py --strict`:
+
+```bash
+python scripts/render_outputs.py "<output-dir>/<slug>.json" --output "<output-dir>" --format all
+```
+
+Supported `--format` targets:
+- `study` -> `<slug>.md` (12-section Markdown study guide with embedded source citations)
+- `web` -> `<slug>-site/index.html` (single-file offline interactive site: clickable auto-graded quiz, missed-question retry, flip flashcards with tag/due filters, Markdown tables & code blocks, search, dark mode)
+- `anki` -> `<slug>-anki.tsv` (UTF-8 Anki deck with HTML fields, tags, and verified citations)
+- `skill` -> `<slug>/` (child Agent Skill folder with `SKILL.md`, `references/`, and `assets/`)
+- `all` -> all four targets together
+
+### Citation Line Format
+
+Whenever an item includes a verified `source` object (`section`, optional `locator`, `excerpt`), preserve it in rendered outputs:
+
+```markdown
+> Source: <section> · <locator> — "<verbatim excerpt>"
+```

@@ -31,6 +31,7 @@ from pathlib import Path
 from skill_anything.generators._concurrent import (
     LLMCache,
     cache_key,
+    language_instruction,
     map_llm,
     resolve_fast_model,
     resolve_smart_model,
@@ -40,6 +41,7 @@ from skill_anything.grounding import (
     citation_from_evidence,
     dedupe_by_text,
     split_sections_for_generation,
+    split_sentences,
 )
 from skill_anything.models import (
     GlossaryEntry,
@@ -140,11 +142,13 @@ class KnowledgeGenerator:
         concurrency: int = 4,
         fast_model: str | None = None,
         smart_model: str | None = None,
+        language: str = "auto",
     ) -> None:
         self.cache_dir = cache_dir
         self.concurrency = concurrency
         self.fast_model = fast_model
         self.smart_model = smart_model
+        self.language = language
         self.diagnostics: dict[str, int | str] = {
             "mode": "not-run", "windows": 0, "accepted": 0, "rejected": 0,
         }
@@ -196,13 +200,21 @@ class KnowledgeGenerator:
         cache = LLMCache(self.cache_dir / "knowledge" if self.cache_dir else None)
         total = len(sections)
 
-        def per_section(section: Section) -> dict | None:
-            prompt = _SECTION_PROMPT.format(
-                title=section.title,
-                position=section.id,
-                total=total,
-                content=section.content[:6000],
+        lang_suffix = language_instruction(self.language)
+
+        def section_prompt(section: Section) -> str:
+            return (
+                _SECTION_PROMPT.format(
+                    title=section.title,
+                    position=section.id,
+                    total=total,
+                    content=section.content[:6000],
+                )
+                + lang_suffix
             )
+
+        def per_section(section: Section) -> dict | None:
+            prompt = section_prompt(section)
             raw = chat(
                 [{"role": "user", "content": prompt}],
                 temperature=0.2,
@@ -219,10 +231,7 @@ class KnowledgeGenerator:
             concurrency=self.concurrency,
             cache=cache,
             key_fn=lambda s: cache_key(
-                _SECTION_PROMPT.format(
-                    title=s.title, position=s.id, total=total,
-                    content=s.content[:6000],
-                ),
+                section_prompt(s),
                 fast_model,
                 KNOWLEDGE_PROMPT_VERSION,
             ),
@@ -300,11 +309,14 @@ class KnowledgeGenerator:
         concepts_block = "\n".join(f"- {c}" for c in concept_pool[:80])[:4000]
         terms_block = ", ".join(g.term for g in merged_glossary[:40])
 
-        reduce_prompt = _REDUCE_PROMPT.format(
-            n=len(sections),
-            summaries=summaries_block,
-            concepts=concepts_block,
-            terms=terms_block,
+        reduce_prompt = (
+            _REDUCE_PROMPT.format(
+                n=len(sections),
+                summaries=summaries_block,
+                concepts=concepts_block,
+                terms=terms_block,
+            )
+            + lang_suffix
         )
 
         reduce_key = cache_key(reduce_prompt, smart_model, KNOWLEDGE_PROMPT_VERSION)
@@ -468,10 +480,9 @@ class KnowledgeGenerator:
             return KnowledgeOutput(summary="No content to process.")
 
         all_text = "\n".join(c.content for c in chunks)
-        sentences = re.split(r"[.!?]", all_text)
-        sentences = [s.strip() for s in sentences if len(s.strip()) > 15]
+        sentences = split_sentences(all_text, min_chars=12)
 
-        summary = ". ".join(sentences[:5]) + "." if sentences else all_text[:300]
+        summary = " ".join(sentences[:5]) if sentences else all_text[:300]
 
         notes_parts = []
         for c in chunks:
@@ -486,11 +497,7 @@ class KnowledgeGenerator:
 
         citations = []
         for chunk in chunks:
-            candidates = [
-                sentence.strip()
-                for sentence in re.split(r"(?<=[.!?])\s+", chunk.content)
-                if len(sentence.strip()) >= 8
-            ]
+            candidates = split_sentences(chunk.content, min_chars=8)
             excerpt = candidates[0] if candidates else chunk.content.strip()[:500]
             if excerpt:
                 citations.append(citation_for_chunk(chunk, excerpt))

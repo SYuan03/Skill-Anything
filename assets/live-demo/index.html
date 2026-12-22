@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Interactive study pack for Attention Is All You Need — Transformer Architecture">
+  <title>Attention Is All You Need — Transformer Architecture · Skill-Anything</title>
+  <style>
+    :root{--bg:#f6f7fb;--card:#fff;--text:#172033;--muted:#687085;--line:#e5e8f0;--brand:#6557e8;--brand2:#16a6a1;--good:#138a5b;--bad:#d93848;--warn:#c27803;--code-bg:#f0f2f8;--shadow:0 12px 36px rgba(32,37,63,.08)}
+    [data-theme="dark"]{--bg:#10121a;--card:#191c27;--text:#edf0f7;--muted:#9ba4b8;--line:#2d3242;--brand:#978cff;--brand2:#3bd1c9;--good:#42d397;--bad:#f87171;--warn:#fbbf24;--code-bg:#121520;--shadow:0 14px 40px rgba(0,0,0,.32)}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,input,textarea{font:inherit}button{cursor:pointer}
+    a{color:var(--brand);text-decoration:none}a:hover{text-decoration:underline}
+    .shell{width:min(1160px,calc(100% - 32px));margin:auto}.hero{padding:52px 0 22px;background:radial-gradient(circle at 10% 0,rgba(101,87,232,.16),transparent 36%),radial-gradient(circle at 88% 12%,rgba(22,166,161,.14),transparent 32%)}
+    .topbar{display:flex;justify-content:space-between;gap:16px;align-items:center}.brand{font-weight:800;letter-spacing:-.02em;color:var(--text)}.brand span{color:var(--brand)}.actions{display:flex;gap:8px;flex-wrap:wrap}.icon-btn,.action{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:11px;padding:8px 13px;transition:border-color .15s,background .15s,transform .1s}.action:hover,.icon-btn:hover{border-color:var(--brand)}.action.primary{border-color:var(--brand);background:var(--brand);color:#fff}.action.good{border-color:var(--good);background:color-mix(in srgb,var(--good) 14%,var(--card));color:var(--good)}.action.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--card));color:var(--bad)}.action.small{padding:5px 10px;font-size:.84rem;border-radius:999px}.action.active-chip{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 14%,var(--card));color:var(--brand);font-weight:600}
+    h1{font-size:clamp(2.1rem,5.5vw,4.1rem);line-height:1.05;max-width:920px;margin:44px 0 16px;letter-spacing:-.045em}.subtitle{color:var(--muted);max-width:780px;font-size:1.05rem}.subtitle code{background:var(--code-bg);padding:1px 6px;border-radius:6px;font-size:.88em;color:var(--text)}.meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}.pill{background:var(--card);border:1px solid var(--line);padding:5px 11px;border-radius:999px;color:var(--muted);font-size:.85rem}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:26px 0}.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:var(--shadow)}.stat strong{display:block;font-size:1.6rem;line-height:1.1}.stat span{color:var(--muted);font-size:.85rem}
+    .toolbar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding:11px 0}.toolbar-inner{display:flex;gap:10px;align-items:center}.tabs{display:flex;gap:6px;overflow:auto;flex:1;scrollbar-width:none}.tab{white-space:nowrap;border:0;background:transparent;color:var(--muted);padding:8px 12px;border-radius:10px;font-weight:500}.tab.active{background:var(--card);color:var(--brand);box-shadow:0 3px 12px rgba(0,0,0,.06);font-weight:700}.search-wrap{display:flex;align-items:center;gap:6px}.search{width:min(250px,30vw);border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:11px;padding:8px 12px}.match-badge{font-size:.8rem;color:var(--brand);white-space:nowrap}
+    main{padding:28px 0 70px}.panel{display:none}.panel.active{display:block}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3vw,30px);box-shadow:var(--shadow);margin-bottom:16px}.card h2,.card h3{line-height:1.25;letter-spacing:-.02em}.prose{max-width:920px}.prose h2{margin-top:1.7em;padding-bottom:6px;border-bottom:1px solid var(--line)}.prose h3{margin-top:1.3em}.prose code{background:var(--code-bg);padding:2px 6px;border-radius:6px;font-size:.88em}.prose pre.code-block{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;font-size:.86rem;line-height:1.55}.prose pre.code-block code{background:transparent;padding:0}.prose blockquote.quote{margin:12px 0;padding:10px 14px;border-left:3px solid var(--brand2);background:var(--bg);color:var(--muted);border-radius:0 10px 10px 0}.table-wrap{overflow-x:auto;margin:14px 0}
+    .concept-grid,.glossary-grid,.exercise-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.concept{border-left:4px solid var(--brand)}.muted{color:var(--muted)}
+    .filter-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:16px}.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+    .quiz-card{max-width:840px;margin:auto}.quiz-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:.9rem}.options{display:grid;gap:10px;margin:18px 0}.option{display:flex;align-items:flex-start;gap:10px;width:100%;border:1px solid var(--line);background:var(--bg);color:var(--text);text-align:left;border-radius:12px;padding:12px 14px;transition:border-color .15s,background .15s}.option:hover:not(:disabled){border-color:var(--brand);background:color-mix(in srgb,var(--brand) 6%,var(--card))}.option:disabled{cursor:default}.option.correct{border-color:var(--good);background:color-mix(in srgb,var(--good) 14%,var(--card));color:var(--text);font-weight:600}.option.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--card));color:var(--text)}.opt-key{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:6px;background:var(--card);border:1px solid var(--line);font-size:.78rem;font-weight:700;color:var(--muted)}
+    .open-input{width:100%;min-height:74px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);padding:10px 12px;margin:12px 0;resize:vertical}
+    .answer{display:none;border-left:4px solid var(--good);padding:14px 16px;background:color-mix(in srgb,var(--good) 9%,var(--card));border-radius:10px;margin-top:12px}.answer.show{display:block}.answer.wrong-box{border-left-color:var(--bad);background:color-mix(in srgb,var(--bad) 8%,var(--card))}.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;align-items:center}.progress{height:7px;background:var(--line);border-radius:999px;overflow:hidden;margin:12px 0 20px}.progress>i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--brand2));transition:width .25s}.kbd-hint{font-size:.8rem;color:var(--muted);margin-top:14px}
+    .flash-wrap{max-width:780px;margin:auto}.flashcard{min-height:310px;perspective:1000px;cursor:pointer}.flash-inner{min-height:310px;position:relative;transition:transform .45s;transform-style:preserve-3d}.flashcard.flipped .flash-inner{transform:rotateY(180deg)}.face{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:32px;background:var(--card);border:1px solid var(--line);border-radius:22px;backface-visibility:hidden;box-shadow:var(--shadow);font-size:clamp(1.1rem,2.4vw,1.65rem);overflow:auto}.back{transform:rotateY(180deg);border-color:var(--brand2);font-size:clamp(1rem,1.9vw,1.25rem)}
+    .tag{display:inline-block;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--brand) 12%,var(--card));color:var(--brand);font-size:.78rem;margin:2px}.source{display:block;margin-top:12px;padding:10px 12px;border-left:3px solid var(--brand2);background:var(--bg);color:var(--muted);font-size:.82rem;text-align:left;border-radius:0 8px 8px 0}.empty{text-align:center;color:var(--muted);padding:46px}.footer{text-align:center;color:var(--muted);padding:32px;border-top:1px solid var(--line);font-size:.9rem}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-size:.82rem;text-transform:uppercase;background:color-mix(in srgb,var(--bg) 60%,var(--card))}
+    @media(max-width:760px){.stats{grid-template-columns:repeat(2,1fr)}.concept-grid,.glossary-grid,.exercise-grid{grid-template-columns:1fr}.search{width:130px}.hero{padding-top:26px}h1{margin-top:28px}.topbar{align-items:flex-start}.hide-mobile{display:none}}
+    @media print{.toolbar,.actions,.controls,.filter-bar,.kbd-hint,.footer{display:none!important}.panel{display:block!important}.card{box-shadow:none;break-inside:avoid}.hero{padding:18px 0}.flashcard,.flash-inner{min-height:auto;height:auto}.face{position:relative;min-height:110px}.back{transform:none;margin-top:8px}.flash-inner{transform:none!important}}
+  </style>
+</head>
+<body>
+  <header class="hero"><div class="shell">
+    <div class="topbar">
+      <a class="brand" href="https://github.com/SYuan03/Skill-Anything" target="_blank" rel="noopener noreferrer">Skill<span>Anything</span></a>
+      <div class="actions">
+        <button class="icon-btn" id="theme" aria-label="Toggle theme" title="Toggle light/dark theme">◐</button>
+        <button class="action hide-mobile" id="download">↓ JSON</button>
+        <button class="action" onclick="window.print()">Print</button>
+      </div>
+    </div>
+    <h1 id="title"></h1><p class="subtitle" id="summary"></p><div class="meta" id="meta"></div><div class="stats" id="stats"></div>
+  </div></header>
+  <nav class="toolbar"><div class="shell toolbar-inner"><div class="tabs" id="tabs"></div><div class="search-wrap"><input class="search" id="search" type="search" placeholder="Search this pack…" aria-label="Search"><span class="match-badge" id="match-badge"></span></div></div></nav>
+  <main class="shell">
+    <section class="panel active" data-panel="overview"><div class="card prose searchable" id="overview"></div></section>
+    <section class="panel" data-panel="notes"><div class="card prose searchable" id="notes"></div></section>
+    <section class="panel" data-panel="concepts"><div class="concept-grid" id="concepts"></div></section>
+    <section class="panel" data-panel="glossary"><div class="glossary-grid" id="glossary"></div></section>
+    <section class="panel" data-panel="quiz"><div id="quiz"></div></section>
+    <section class="panel" data-panel="cards"><div id="cards"></div></section>
+    <section class="panel" data-panel="exercises"><div class="exercise-grid" id="exercises"></div></section>
+  </main>
+  <footer class="footer">Generated 2026-12-22 by <a href="https://github.com/SYuan03/Skill-Anything" target="_blank" rel="noopener noreferrer"><strong>Skill-Anything v0.4.1</strong></a> · works 100% offline</footer>
+  <script id="pack-data" type="application/json">{"title":"Attention Is All You Need — Transformer Architecture","source_type":"pdf","source_ref":"vaswani-2017-attention-is-all-you-need.pdf","summary":"Vaswani et al. (2017) introduced the **Transformer**, a sequence transduction architecture that replaces recurrent and convolutional layers entirely with **multi-head self-attention** and position-wise feed-forward networks. By connecting every pair of token positions in `O(1)` sequential operations, the Transformer unlocks massive GPU parallelism during training while reducing the maximum path length for long-range dependencies from `O(n)` to `O(1)`.\n\nThe base model stacks `N = 6` encoder layers and `N = 6` decoder layers (`d_model = 512`, `h = 8` heads, `d_k = d_v = 64`), stabilized by residual connections, layer normalization, sinusoidal positional encodings, and an Adam warmup schedule (`warmup_steps = 4000`). On WMT 2014 English-to-German translation, the Transformer (big) reached **28.4 BLEU** in a fraction of the training FLOPs required by prior recurrent/convolutional ensembles.","detailed_notes":"## 1. Why Replace Recurrence with Self-Attention?\n\nRecurrent models (RNNs, LSTMs, GRUs) factor computation along token positions `h_t = f(h_{t-1}, x_t)`. This sequential dependency prevents parallelization across time steps within a training example and stretches the dependency path between distant tokens to `O(n)`.\n\n\u003e Self-attention connects all token positions in a single step (`O(1)` sequential operations and `O(1)` maximum path length), trading sequential bottlenecks for quadratic memory/compute `O(n^2 * d)` when `n \u003e d`.\n\n## 2. Encoder–Decoder Architecture\n\n- **Encoder stack (`N = 6`)**: Each layer has two sub-layers: (1) Multi-Head Self-Attention and (2) a position-wise two-layer Feed-Forward Network (`FFN(x) = max(0, xW_1 + b_1)W_2 + b_2`, `d_ff = 2048`).\n- **Decoder stack (`N = 6`)**: Inserts a third sub-layer performing **Encoder–Decoder Cross-Attention** (`Q` from decoder, `K, V` from encoder output) and applies a **causal look-ahead mask** to decoder self-attention so position `i` cannot attend to positions `\u003e i`.\n- **Residual + LayerNorm**: Every sub-layer outputs `LayerNorm(x + Sublayer(x))` with residual dropout (`P_drop = 0.1`).\n\n## 3. Scaled Dot-Product \u0026 Multi-Head Attention\n\nGiven queries `Q`, keys `K` (dimension `d_k`), and values `V` (dimension `d_v`):\n\n```python\nimport math\nimport torch\nimport torch.nn.functional as F\n\ndef scaled_dot_product_attention(q, k, v, mask=None):\n    d_k = q.size(-1)\n    scores = torch.matmul(q, k.transpose(-2, -1)) / math.sqrt(d_k)\n    if mask is not None:\n        scores = scores.masked_fill(mask == 0, float(\"-inf\"))\n    weights = F.softmax(scores, dim=-1)\n    return torch.matmul(weights, v), weights\n```\n\n- **Why divide by `sqrt(d_k)`?** If components of `q` and `k` have mean `0` and variance `1`, their dot product `q · k` has variance `d_k`. Without scaling, large magnitudes saturate `softmax` and produce near-zero gradients.\n- **Multi-Head Attention (`h = 8`)**: Projects `Q, K, V` into `h` lower-dimensional subspaces (`d_k = d_v = d_model / h = 64`), runs attention in parallel, concatenates outputs, and applies `W^O`. Total compute matches a single full-dimension head while letting heads specialize (syntax, coreference, positional offsets).\n\n## 4. Positional Encoding\n\nBecause self-attention is permutation-equivariant, the paper adds fixed sinusoidal encodings to token embeddings:\n\n- `PE(pos, 2i) = sin(pos / 10000^(2i / d_model))`\n- `PE(pos, 2i + 1) = cos(pos / 10000^(2i / d_model))`\n\nFor any fixed offset `k`, `PE(pos + k)` can be represented as a linear transformation of `PE(pos)`, making it easy for attention heads to learn relative positions and potentially extrapolate beyond training sequence lengths.\n\n## 5. Training Recipe \u0026 Regularization\n\n- **Optimizer**: Adam (`beta1 = 0.9`, `beta2 = 0.98`, `eps = 1e-9`) with inverse-square-root decay after `4000` linear warmup steps: `lrate = d_model^(-0.5) * min(step^(-0.5), step * warmup^(-1.5))`.\n- **Regularization**: Residual dropout (`0.1` for base, `0.3` for big En-De) + **label smoothing** (`eps_ls = 0.1`), which hurts perplexity slightly but improves BLEU and accuracy by preventing overconfident logits.\n","key_concepts":["Self-Attention eliminates recurrence and convolution to achieve O(1) sequential operations","Scaled Dot-Product Attention divides QK^T by sqrt(d_k) to prevent softmax gradient vanishing","Multi-Head Attention attends jointly to multiple representation subspaces at constant compute","Causal (Look-Ahead) Masking in decoder self-attention preserves autoregressive generation","Encoder–Decoder Cross-Attention aligns decoder queries with encoder keys and values","Residual Connections + Layer Normalization stabilize deep 6-layer encoder/decoder stacks","Position-Wise Feed-Forward Networks apply independent two-layer nonlinearities per token","Sinusoidal Positional Encodings inject order information via linear-shiftable wave frequencies","Noam Warmup Schedule linearly ramps Adam LR for 4000 steps before inverse-sqrt decay","Label Smoothing (eps = 0.1) trades slightly higher perplexity for stronger translation BLEU"],"glossary":[{"term":"Scaled Dot-Product Attention","definition":"Computes compatibility between queries and keys via softmax(QK^T / sqrt(d_k))V.","related_terms":["Multi-Head Attention","Softmax Saturation"]},{"term":"Multi-Head Attention","definition":"Runs h parallel attention heads on projected d_k-dimensional subspaces, then concatenates and projects outputs.","related_terms":["Scaled Dot-Product Attention","Subspace Projection"]},{"term":"Causal Mask","definition":"Upper-triangular mask setting future token logits to -inf before softmax to prevent information leakage during decoding.","related_terms":["Autoregressive Decoding","Decoder Self-Attention"]},{"term":"Cross-Attention","definition":"Attention layer where queries originate from the decoder and keys/values come from the encoder's top layer.","related_terms":["Encoder–Decoder","Alignment"]},{"term":"Positional Encoding","definition":"Deterministic sinusoidal (or learned) vectors added to token embeddings so attention knows sequence order.","related_terms":["Permutation Equivariance","Relative Position"]},{"term":"Position-Wise FFN","definition":"Two-layer MLP (d_model -\u003e d_ff -\u003e d_model with ReLU) applied identically and independently to each sequence position.","related_terms":["Residual Connection","LayerNorm"]},{"term":"Layer Normalization","definition":"Normalizes activations across the feature dimension of each token independently of batch size.","related_terms":["Residual Connection","Training Stability"]},{"term":"Label Smoothing","definition":"Distributes a small probability mass (eps = 0.1) away from the one-hot target token to discourage overconfident predictions.","related_terms":["Regularization","BLEU"]}],"timeline":[{"position":"p. 1–2","title":"1. Introduction \u0026 Background","summary":"Motivates replacing sequential recurrence with pure attention for parallelization and O(1) dependency paths."},{"position":"p. 2–3","title":"3.1 Encoder \u0026 Decoder Stacks","summary":"Defines the N=6 encoder/decoder layers, residual + LayerNorm blocks, and causal decoder masking."},{"position":"p. 3–5","title":"3.2 Scaled Dot-Product \u0026 Multi-Head Attention","summary":"Derives 1/sqrt(d_k) scaling, h=8 parallel heads, and the three attention wiring patterns."},{"position":"p. 5–6","title":"3.3–3.5 FFN, Embeddings \u0026 Positional Encoding","summary":"Specifies d_ff=2048 FFN, shared weight scaling by sqrt(d_model), and sinusoidal positional encodings."},{"position":"p. 6–7","title":"4. Why Self-Attention","summary":"Compares complexity, sequential ops, and max path length across self-attention, RNNs, and CNNs."},{"position":"p. 7–9","title":"5–6. Training, WMT14 Results \u0026 Ablations","summary":"Details Adam warmup, label smoothing, 28.4 BLEU En-De SOTA, and ablations on heads, d_k, and dropout."}],"cheat_sheet":"### Layer Complexity Comparison (Sequence Length `n`, Representation Dim `d`, Kernel `k`)\n\n| Layer Type | Complexity per Layer | Sequential Operations | Max Path Length |\n|:-----------|:---------------------|:----------------------|:----------------|\n| **Self-Attention** | `O(n^2 · d)` | `O(1)` | `O(1)` |\n| **Recurrent (RNN/LSTM)** | `O(n · d^2)` | `O(n)` | `O(n)` |\n| **Convolutional (kernel `k`)** | `O(k · n · d^2)` | `O(1)` | `O(log_k(n))` |\n| **Restricted Self-Attention (`r`)** | `O(r · n · d)` | `O(1)` | `O(n / r)` |\n\n### Core Formulas \u0026 Hyperparameters\n\n| Configuration | `N` | `d_model` | `d_ff` | Heads `h` | `d_k = d_v` | `P_drop` | WMT14 En-De BLEU |\n|:--------------|:----|:----------|:-------|:----------|:------------|:---------|:-----------------|\n| **Transformer (base)** | 6 | 512 | 2048 | 8 | 64 | 0.1 | 27.3 |\n| **Transformer (big)** | 6 | 1024 | 4096 | 16 | 64 | 0.3 | **28.4** |\n\n- **Attention**: `Attention(Q, K, V) = softmax(Q K^T / sqrt(d_k)) V`\n- **Noam LR**: `d_model^(-0.5) * min(step^(-0.5), step * 4000^(-1.5))`\n- **Label smoothing**: `eps_ls = 0.1` (regularizes confidence, improves BLEU)\n","takeaways":["Always scale dot-product attention logits by 1/sqrt(d_k) before softmax when d_k is large.","Remember the compute crossover: self-attention is cheaper than RNNs when sequence length n \u003c d_model, and quadratic O(n^2 d) when n \u003e\u003e d_model.","Keep residual connections + LayerNorm + warmup intact when training deep Transformers from scratch—without warmup, early Adam variance destabilizes attention.","Use causal masks strictly in autoregressive decoders and padding masks in both encoder and decoder attention.","Multi-head dimensionality splits d_model across h heads (d_k = d_model / h), improving expressiveness without raising FLOPs."],"learning_path":{"prerequisites":["Linear algebra: matrix multiplication, dot products, and projections","Deep learning fundamentals: backpropagation, softmax, dropout, and Adam","Sequence-to-sequence models and Bahdanau/Luong attention"],"next_steps":["Implement a minimal decoder-only Transformer (nanoGPT) from scratch in PyTorch","Study Pre-LN vs. Post-LN residual placement and RMSNorm + SwiGLU modernizations","Explore FlashAttention (IO-aware tiling) and Rotary Position Embeddings (RoPE)"],"resources":["Vaswani et al. (2017) — Attention Is All You Need (arXiv:1706.03762)","Harvard NLP — The Annotated Transformer (PyTorch walkthrough)","Jay Alammar — The Illustrated Transformer"]},"citations":[{"section":"1. Introduction","excerpt":"We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely.","locator":"p. 1–2"},{"section":"3.1 Encoder and Decoder Stacks","excerpt":"The encoder is composed of a stack of N = 6 identical layers. We employ a residual connection around each of the two sub-layers, followed by layer normalization.","locator":"p. 2–3"},{"section":"3.1 Encoder and Decoder Stacks","excerpt":"We also modify the self-attention sub-layer in the decoder stack to prevent positions from attending to subsequent positions.","locator":"p. 3"},{"section":"3.2.1 Scaled Dot-Product Attention","excerpt":"For large values of d_k, the dot products grow large in magnitude, pushing the softmax function into regions where it has extremely small gradients.","locator":"p. 4"},{"section":"3.2.2 Multi-Head Attention","excerpt":"Multi-head attention allows the model to jointly attend to information from different representation subspaces at different positions.","locator":"p. 5"},{"section":"3.5 Positional Encoding","excerpt":"Since our model contains no recurrence and no convolution, in order for the model to make use of the order of the sequence, we must inject some information about the relative or absolute position of the tokens.","locator":"p. 6"},{"section":"4. Why Self-Attention","excerpt":"A self-attention layer connects all positions with a constant number of sequentially executed operations, whereas a recurrent layer requires O(n) sequential operations.","locator":"p. 6–7"},{"section":"5.3 Optimizer \u0026 Regularization","excerpt":"We used the Adam optimizer with beta1 = 0.9, beta2 = 0.98 and epsilon = 10^-9, increasing the learning rate linearly for the first warmup_steps = 4000 training steps.","locator":"p. 7–8"},{"section":"6.1 Machine Translation Results","excerpt":"On the WMT 2014 English-to-German translation task, the big transformer model achieves 28.4 BLEU, outperforming previously reported models including ensembles.","locator":"p. 8"}],"quiz_questions":[{"question":"Why does Scaled Dot-Product Attention divide the query-key dot products by sqrt(d_k)?","answer":"B) To prevent large dot-product magnitudes from pushing softmax into tiny-gradient saturation regions","explanation":"For unit-variance components, the dot product Q·K has variance d_k. Dividing by sqrt(d_k) restores unit variance so softmax stays in a well-conditioned gradient regime.","difficulty":"easy","type":"multiple_choice","options":["A) To reduce the parameter count of the Q and K projection matrices","B) To prevent large dot-product magnitudes from pushing softmax into tiny-gradient saturation regions","C) To enforce causal masking so tokens cannot attend to future positions","D) To guarantee the attention matrix is strictly orthogonal"],"source":{"section":"3.2.1 Scaled Dot-Product Attention","excerpt":"For large values of d_k, the dot products grow large in magnitude, pushing the softmax function into regions where it has extremely small gradients.","locator":"p. 4"}},{"question":"True or False: A standard self-attention layer requires O(n) sequential operations to connect all pairs of positions in a sequence of length n.","answer":"False","explanation":"Self-attention connects all positions in O(1) sequential operations. It is recurrent layers (RNN/LSTM) that require O(n) sequential operations.","difficulty":"easy","type":"true_false","source":{"section":"4. Why Self-Attention","excerpt":"A self-attention layer connects all positions with a constant number of sequentially executed operations, whereas a recurrent layer requires O(n) sequential operations.","locator":"p. 6–7"}},{"question":"In the Transformer base model (d_model = 512, h = 8 heads), each head uses key/value dimension d_k = d_v = ___, keeping total cost similar to single-head attention.","answer":"64","explanation":"Because d_k = d_v = d_model / h = 512 / 8 = 64, total compute across 8 heads matches one 512-dim head.","difficulty":"easy","type":"fill_blank","source":{"section":"3.2.2 Multi-Head Attention","excerpt":"Multi-head attention allows the model to jointly attend to information from different representation subspaces at different positions.","locator":"p. 5"}},{"question":"You are deploying a Transformer decoder for autoregressive code completion, and during training your validation loss drops suspiciously near zero while test generation outputs garbage. Which decoder safeguard was most likely omitted?","answer":"C) Look-ahead (causal) masking in the decoder self-attention sub-layer","explanation":"Without causal masking, decoder position i attends directly to target tokens at positions \u003e i during teacher-forced training, leaking the answer and collapsing at inference time.","difficulty":"medium","type":"scenario","options":["A) Residual dropout on the encoder embeddings","B) Sinusoidal positional encodings on the output vocabulary","C) Look-ahead (causal) masking in the decoder self-attention sub-layer","D) Label smoothing on the cross-entropy loss"],"source":{"section":"3.1 Encoder and Decoder Stacks","excerpt":"We also modify the self-attention sub-layer in the decoder stack to prevent positions from attending to subsequent positions.","locator":"p. 3"}},{"question":"Why does the Transformer inject positional encodings into input embeddings, and what property makes sinusoidal encodings attractive?","answer":"Self-attention has no recurrence or convolution and is permutation-equivariant, so positional encodings supply token order. Sinusoids allow any fixed offset PE(pos + k) to be expressed as a linear function of PE(pos), helping heads attend to relative offsets.","explanation":"Without explicit position signals, shuffling input tokens yields identically shuffled attention outputs.","difficulty":"medium","type":"short_answer","source":{"section":"3.5 Positional Encoding","excerpt":"Since our model contains no recurrence and no convolution, in order for the model to make use of the order of the sequence, we must inject some information about the relative or absolute position of the tokens.","locator":"p. 6"}},{"question":"Compare Self-Attention vs. Recurrent layers in terms of per-layer complexity, sequential operations, and maximum path length for long-range dependencies.","answer":"Self-Attention has O(n^2·d) complexity, O(1) sequential operations, and O(1) max path length. Recurrent layers have O(n·d^2) complexity, O(n) sequential operations, and O(n) max path length. Self-Attention is faster when n \u003c d and learns long-range dependencies more easily, whereas RNNs scale linearly in n.","explanation":"Shorter maximum path length makes gradient flow across distant tokens far easier, and O(1) sequential ops enables full sequence parallelism on GPUs.","difficulty":"hard","type":"comparison","source":{"section":"4. Why Self-Attention","excerpt":"A self-attention layer connects all positions with a constant number of sequentially executed operations, whereas a recurrent layer requires O(n) sequential operations.","locator":"p. 6–7"}},{"question":"How does the Transformer optimizer schedule adjust the learning rate during the first 4,000 steps?","answer":"B) Linear warmup for 4,000 steps followed by inverse-square-root decay","explanation":"The paper uses Adam (beta1=0.9, beta2=0.98, eps=1e-9) with a linear warmup over warmup_steps=4000 steps, then decays proportional to step^(-0.5).","difficulty":"medium","type":"multiple_choice","options":["A) Cosine decay starting immediately from 1e-3","B) Linear warmup for 4,000 steps followed by inverse-square-root decay","C) Constant learning rate with SGD and momentum 0.9","D) Exponential doubling every 1,000 steps"],"source":{"section":"5.3 Optimizer \u0026 Regularization","excerpt":"We used the Adam optimizer with beta1 = 0.9, beta2 = 0.98 and epsilon = 10^-9, increasing the learning rate linearly for the first warmup_steps = 4000 training steps.","locator":"p. 7–8"}},{"question":"True or False: In the Transformer encoder stack, each of the 6 layers wraps both sub-layers with residual connections followed by layer normalization.","answer":"True","explanation":"Every encoder layer applies LayerNorm(x + Sublayer(x)) around both Multi-Head Self-Attention and the Position-Wise Feed-Forward Network.","difficulty":"easy","type":"true_false","source":{"section":"3.1 Encoder and Decoder Stacks","excerpt":"The encoder is composed of a stack of N = 6 identical layers. We employ a residual connection around each of the two sub-layers, followed by layer normalization.","locator":"p. 2–3"}}],"flashcards":[{"front":"Write the Scaled Dot-Product Attention formula and explain the scaling factor.","back":"Attention(Q, K, V) = softmax(Q K^T / sqrt(d_k)) V. Dividing by sqrt(d_k) keeps dot-product variance near 1 so softmax does not saturate with vanishing gradients.","tags":["attention","math"],"source":{"section":"3.2.1 Scaled Dot-Product Attention","excerpt":"For large values of d_k, the dot products grow large in magnitude, pushing the softmax function into regions where it has extremely small gradients.","locator":"p. 4"}},{"front":"Why use Multi-Head Attention instead of a single full-width attention head?","back":"Multiple heads let the model jointly attend to different representation subspaces at different positions—averaging inhibits this in a single head—at roughly identical total compute.","tags":["attention","architecture"],"source":{"section":"3.2.2 Multi-Head Attention","excerpt":"Multi-head attention allows the model to jointly attend to information from different representation subspaces at different positions.","locator":"p. 5"}},{"front":"What are the three attention mechanisms inside the original Transformer?","back":"1) Encoder self-attention (bidirectional); 2) Masked decoder self-attention (causal); 3) Encoder–decoder cross-attention (Q from decoder, K \u0026 V from encoder).","tags":["architecture"],"source":{"section":"3.1 Encoder and Decoder Stacks","excerpt":"We also modify the self-attention sub-layer in the decoder stack to prevent positions from attending to subsequent positions.","locator":"p. 3"}},{"front":"Compare max path length between any two positions: Self-Attention vs. RNN vs. CNN (kernel k).","back":"Self-Attention: O(1) | RNN: O(n) | Dilated/stacked CNN: O(log_k(n)).","tags":["complexity"],"source":{"section":"4. Why Self-Attention","excerpt":"A self-attention layer connects all positions with a constant number of sequentially executed operations, whereas a recurrent layer requires O(n) sequential operations.","locator":"p. 6–7"}},{"front":"When is a Self-Attention layer computationally cheaper per layer than a Recurrent layer?","back":"When sequence length n is smaller than representation dimension d (since O(n^2·d) \u003c O(n·d^2) iff n \u003c d).","tags":["complexity","math"],"source":{"section":"4. Why Self-Attention","excerpt":"A self-attention layer connects all positions with a constant number of sequentially executed operations, whereas a recurrent layer requires O(n) sequential operations.","locator":"p. 6–7"}},{"front":"What optimizer hyperparameters and warmup schedule did Vaswani et al. (2017) use?","back":"Adam with beta1=0.9, beta2=0.98, eps=1e-9; linear warmup for 4,000 steps then inverse square-root decay scaled by d_model^(-0.5).","tags":["training"],"source":{"section":"5.3 Optimizer \u0026 Regularization","excerpt":"We used the Adam optimizer with beta1 = 0.9, beta2 = 0.98 and epsilon = 10^-9, increasing the learning rate linearly for the first warmup_steps = 4000 training steps.","locator":"p. 7–8"}},{"front":"Why are positional encodings necessary in a Transformer?","back":"Because self-attention contains neither recurrence nor convolution and treats tokens as a set unless position vectors are added to embeddings.","tags":["architecture","math"],"source":{"section":"3.5 Positional Encoding","excerpt":"Since our model contains no recurrence and no convolution, in order for the model to make use of the order of the sequence, we must inject some information about the relative or absolute position of the tokens.","locator":"p. 6"}},{"front":"What BLEU score did Transformer (big) achieve on WMT 2014 English-to-German?","back":"28.4 BLEU—beating all previously published single models and ensembles at a fraction of the training cost.","tags":["results"],"source":{"section":"6.1 Machine Translation Results","excerpt":"On the WMT 2014 English-to-German translation task, the big transformer model achieves 28.4 BLEU, outperforming previously reported models including ensembles.","locator":"p. 8"}}],"practice_exercises":[{"title":"Derive the Variance of Unscaled Dot-Product Logits","description":"Assume query q and key k in R^{d_k} have i.i.d. components with mean 0 and variance 1. Prove that Var(q · k) = d_k and compute the exact scaling factor that normalizes variance to 1.","difficulty":"easy","type":"derivation","hints":["Write q · k as the sum over i = 1..d_k of q_i * k_i.","For independent zero-mean variables, Var(q_i * k_i) = E[q_i^2] * E[k_i^2] = 1."],"solution":"Since q_i and k_i are independent with mean 0 and variance 1, E[q_i k_i] = 0 and Var(q_i k_i) = E[q_i^2] E[k_i^2] = 1. Summing d_k independent terms gives Var(q · k) = d_k, so standard deviation is sqrt(d_k). Dividing by sqrt(d_k) yields Var((q · k) / sqrt(d_k)) = d_k / d_k = 1.","source":{"section":"3.2.1 Scaled Dot-Product Attention","excerpt":"For large values of d_k, the dot products grow large in magnitude, pushing the softmax function into regions where it has extremely small gradients.","locator":"p. 4"}},{"title":"Implement Multi-Head Attention with Causal Masking","description":"Write a PyTorch `MultiHeadAttention` module supporting `d_model = 512`, `h = 8` heads, and an optional causal upper-triangular mask. Verify output shape matches `(batch, seq_len, d_model)`.","difficulty":"medium","type":"implementation","hints":["Reshape `(B, T, d_model)` into `(B, h, T, d_k)` before computing `Q @ K^T / sqrt(d_k)`.","Apply `torch.tril(torch.ones(T, T))` as a mask filling zeros with `-inf` before softmax."],"solution":"Project inputs via four linear layers `W_q, W_k, W_v, W_o` of shape `(d_model, d_model)`. Split last dim into `(h, d_k)` and transpose to `(B, h, T, d_k)`, compute scaled dot-product attention with `scores.masked_fill(mask == 0, float('-inf'))`, transpose back to `(B, T, h, d_k)`, reshape to `(B, T, d_model)`, and apply `W_o`.","source":{"section":"3.2.2 Multi-Head Attention","excerpt":"Multi-head attention allows the model to jointly attend to information from different representation subspaces at different positions.","locator":"p. 5"}},{"title":"Diagnose a Sequence-Length Bottleneck","description":"A team feeds 32,768-token log files into a standard `d_model = 512` Transformer and hits OOM. Compute the attention score matrix size per layer for `batch = 4, h = 8` in fp16 and propose two architectural mitigations.","difficulty":"hard","type":"analysis","hints":["Attention score tensor shape is `(batch, heads, seq_len, seq_len)`.","Consider restricted local window attention from Section 4 or IO-aware tiling (FlashAttention)."],"solution":"Each layer's score tensor has `4 * 8 * 32768 * 32768 = 34.36 billion` elements; in fp16 (2 bytes), that is **64 GiB per layer** for attention scores alone. Mitigations: (1) Restricted local/sliding-window attention reducing memory to `O(r · n)` (Table 1 of the paper); (2) FlashAttention tiled computation avoiding materializing the full `n x n` matrix in HBM.","source":{"section":"4. Why Self-Attention","excerpt":"A self-attention layer connects all positions with a constant number of sequentially executed operations, whereas a recurrent layer requires O(n) sequential operations.","locator":"p. 6–7"}}],"metadata":{"language":"en","demo":true,"paper":"Vaswani et al., NeurIPS 2017 (arXiv:1706.03762)"}}</script>
+  <script>
+  (()=>{'use strict';
+    const p=JSON.parse(document.getElementById('pack-data').textContent), $=s=>document.querySelector(s);
+    const store={get:(k,d)=>{try{return localStorage.getItem(k)??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+    const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const inline=s=>{
+      let t=esc(s);
+      t=t.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+      t=t.replace(/`([^`]+)`/g,'<code>$1</code>');
+      t=t.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
+      t=t.replace(/(^|[^*])\*([^*]+)\*(?!\*)/g,'$1<em>$2</em>');
+      return t;
+    };
+    const cite=s=>s&&s.excerpt?`<small class="source">Source: ${esc(s.section)}${s.locator?' · '+esc(s.locator):''}<br>“${esc(s.excerpt)}”</small>`:'';
+    function splitTableRow(line){
+      const cells=[];let cur='',bs=false;
+      const trimmed=line.trim().replace(/^\|/,'').replace(/\|$/,'');
+      for(const ch of trimmed){if(bs){cur+=ch;bs=false}else if(ch==='\\'){bs=true}else if(ch==='|'){cells.push(cur.trim());cur=''}else{cur+=ch}}
+      cells.push(cur.trim());return cells;
+    }
+    function md(src){
+      const lines=String(src||'').split('\n');let out='',listType='',inCode=false,codeLines=[];
+      const closeList=()=>{if(listType){out+=`</${listType}>`;listType=''}};
+      for(let i=0;i<lines.length;i++){
+        const raw=lines[i],line=raw.trimEnd(),tr=line.trim();
+        if(tr.startsWith('```')){
+          closeList();
+          if(!inCode){inCode=true;codeLines=[]}else{out+=`<pre class="code-block"><code>${esc(codeLines.join('\n'))}</code></pre>`;inCode=false}
+          continue;
+        }
+        if(inCode){codeLines.push(raw);continue}
+        if(!tr){closeList();continue}
+        if(/^\|.+\|$/.test(tr)&&i+1<lines.length&&/^\|[\s:|-]+\|$/.test(lines[i+1].trim())){
+          closeList();
+          const headers=splitTableRow(tr);i+=2;
+          let rows='';
+          while(i<lines.length&&/^\|.+\|$/.test(lines[i].trim())){
+            const cols=splitTableRow(lines[i]);
+            rows+='<tr>'+cols.map(c=>`<td>${inline(c)}</td>`).join('')+'</tr>';
+            i++;
+          }
+          i--;
+          out+=`<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th>${inline(h)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+          continue;
+        }
+        if(/^#{1,4} /.test(tr)){closeList();const n=tr.match(/^#+/)[0].length;out+=`<h${n}>${inline(tr.slice(n+1))}</h${n}>`;continue}
+        if(/^> ?/.test(tr)){closeList();out+=`<blockquote class="quote">${inline(tr.replace(/^> ?/,''))}</blockquote>`;continue}
+        if(/^[-*] /.test(tr)){if(listType!=='ul'){closeList();out+='<ul>';listType='ul'}out+=`<li>${inline(tr.slice(2))}</li>`;continue}
+        if(/^\d+\. /.test(tr)){if(listType!=='ol'){closeList();out+='<ol>';listType='ol'}out+=`<li>${inline(tr.replace(/^\d+\. /,''))}</li>`;continue}
+        closeList();out+=`<p>${inline(tr)}</p>`;
+      }
+      if(inCode){out+=`<pre class="code-block"><code>${esc(codeLines.join('\n'))}</code></pre>`}
+      closeList();return out;
+    }
+
+    document.title=p.title+' · Skill-Anything';
+    $('#title').textContent=p.title;
+    $('#summary').innerHTML=inline((p.summary||'A portable interactive study pack.').split(/\n\s*\n/)[0]);
+    const counts=[['Concepts',(p.key_concepts||[]).length],['Questions',(p.quiz_questions||[]).length],['Flashcards',(p.flashcards||[]).length],['Exercises',(p.practice_exercises||[]).length]];
+    $('#stats').innerHTML=counts.map(([k,v])=>`<div class="stat"><strong>${v}</strong><span>${k}</span></div>`).join('');
+    const grounding=(p.metadata&&p.metadata.grounding)||{};
+    const metaPills=[p.source_type,p.source_ref];
+    const allInteractive=[...(p.quiz_questions||[]),...(p.flashcards||[]),...(p.practice_exercises||[])];
+    const citedItems=grounding.interactive_items?grounding.cited_interactive_items:allInteractive.filter(x=>x&&x.source&&x.source.excerpt).length;
+    const totalItems=grounding.interactive_items||allInteractive.length;
+    if(citedItems){metaPills.push(`Verified citations: ${citedItems}/${totalItems}`)}
+    $('#meta').innerHTML=metaPills.filter(Boolean).map(x=>`<span class="pill">${esc(x)}</span>`).join('');
+
+    const tabs=[['overview','Overview'],['notes','Notes'],['concepts','Concepts'],['glossary','Glossary'],['quiz','Quiz'],['cards','Flashcards'],['exercises','Exercises']];
+    $('#tabs').innerHTML=tabs.map((t,i)=>`<button class="tab ${i?'':'active'}" data-tab="${t[0]}">${t[1]}</button>`).join('');
+
+    const outline=(p.timeline||[]).length?'<h2>Outline</h2><div class="table-wrap"><table><thead><tr><th>Position</th><th>Topic</th><th>Summary</th></tr></thead><tbody>'+p.timeline.map(x=>`<tr><td><code>${esc(x.position)}</code></td><td><strong>${esc(x.title)}</strong></td><td>${inline(x.summary)}</td></tr>`).join('')+'</tbody></table></div>':'';
+    const pathLabels={prerequisites:'Prerequisites',next_steps:'Next Steps',resources:'Resources'};
+    const learning=Object.entries(p.learning_path||{}).filter(([,v])=>v&&v.length).map(([k,v])=>`<h3>${esc(pathLabels[k]||k)}</h3><ul>${v.map(x=>`<li>${inline(x)}</li>`).join('')}</ul>`).join('');
+    $('#overview').innerHTML=`<h2>Overview</h2>${md(p.summary)}${outline}${p.cheat_sheet?'<h2>Cheat Sheet</h2>'+md(p.cheat_sheet):''}${(p.takeaways||[]).length?'<h2>Takeaways</h2><ul>'+p.takeaways.map(x=>`<li>${inline(x)}</li>`).join('')+'</ul>':''}${learning?'<h2>Learning Path</h2>'+learning:''}`;
+    $('#notes').innerHTML=`<h2>Detailed Notes</h2>${md(p.detailed_notes)||'<p class="muted">No detailed notes in this pack.</p>'}`;
+    const empty=t=>`<div class="card empty">No ${t} in this pack.</div>`;
+    $('#concepts').innerHTML=(p.key_concepts||[]).map((x,i)=>`<article class="card concept searchable"><span class="muted">${String(i+1).padStart(2,'0')}</span><p>${inline(x)}</p></article>`).join('')||empty('concepts');
+    $('#glossary').innerHTML=(p.glossary||[]).map(g=>`<article class="card searchable"><h3>${esc(g.term)}</h3><p>${inline(g.definition)}</p>${(g.related_terms||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</article>`).join('')||empty('glossary entries');
+    $('#exercises').innerHTML=(p.practice_exercises||[]).map((e,i)=>`<article class="card searchable"><div class="muted">Exercise ${i+1} · ${esc(e.difficulty||'')} · ${esc(e.type||'')}</div><h3>${esc(e.title)}</h3>${md(e.description)}${(e.hints||[]).length?'<details><summary>Hints</summary><ul>'+e.hints.map(x=>`<li>${inline(x)}</li>`).join('')+'</ul></details>':''}${e.solution?`<details><summary>Solution</summary>${md(e.solution)}</details>`:''}${cite(e.source)}</article>`).join('')||empty('exercises');
+
+    // Interactive Quiz with clickable grading, difficulty filter, missed-only retry, keyboard shortcuts
+    const quizKey='sa:v2:'+p.title+':quiz';
+    let qState={answers:{},missed:[]};
+    try{const saved=JSON.parse(store.get(quizKey,'{}'));if(saved&&typeof saved==='object'){qState={answers:saved.answers||{},missed:saved.missed||[]}}}catch{}
+    const saveQ=()=>store.set(quizKey,JSON.stringify(qState));
+    let qDiff='all',qMissedOnly=false,qi=0;
+    const allQ=(p.quiz_questions||[]).map((q,idx)=>Object.assign({},q,{_idx:idx}));
+
+    function optionMatchesAnswer(opt,ans){
+      const o=String(opt||'').trim().toLowerCase(), a=String(ans||'').trim().toLowerCase();
+      if(!o||!a)return false;
+      if(o===a)return true;
+      const oLetter=o.match(/^([a-d])(?:[.)]|\s)/), aLetter=a.match(/^([a-d])(?:[.)]|\s*$)/);
+      if(oLetter&&aLetter&&oLetter[1]===aLetter[1])return true;
+      if(o.replace(/^[a-d][.)]\s*/,'')===a.replace(/^[a-d][.)]\s*/,''))return true;
+      return false;
+    }
+
+    function filteredQuestions(){
+      return allQ.filter(q=>{
+        if(qDiff!=='all'&&String(q.difficulty||'').toLowerCase()!==qDiff)return false;
+        if(qMissedOnly&&!qState.missed.includes(q._idx))return false;
+        return true;
+      });
+    }
+
+    function renderQuiz(){
+      if(!allQ.length){$('#quiz').innerHTML=empty('quiz questions');return}
+      const list=filteredQuestions();
+      const answeredIds=Object.keys(qState.answers);
+      const correctCount=answeredIds.filter(id=>qState.answers[id]&&qState.answers[id].correct).length;
+      const pctScore=answeredIds.length?Math.round(correctCount/answeredIds.length*100):0;
+
+      const filterHtml=`<div class="quiz-card"><div class="filter-bar"><div class="chips">${['all','easy','medium','hard'].map(d=>`<button class="action small ${qDiff===d?'active-chip':''}" data-qdiff="${d}">${d==='all'?'All':d[0].toUpperCase()+d.slice(1)}</button>`).join('')}<button class="action small ${qMissedOnly?'active-chip':''}" id="q-missed-btn">Missed (${qState.missed.length})</button></div><div class="chips"><span class="pill">Score: ${correctCount}/${answeredIds.length} (${pctScore}%)</span><button class="action small" id="q-reset">Reset</button></div></div>`;
+
+      if(!list.length){
+        $('#quiz').innerHTML=filterHtml+`<div class="card empty">No questions match this filter.${qMissedOnly?' Great job — no missed questions!':''}</div></div>`;
+        bindQuizFilters();return;
+      }
+
+      qi=((qi%list.length)+list.length)%list.length;
+      const q=list[qi], prev=qState.answers[q._idx];
+      const opts=(q.options&&q.options.length)?q.options:(q.type==='true_false'?['A. True','B. False']:[]);
+      const hasOpts=opts.length>0;
+      const progPct=Math.round((answeredIds.length/allQ.length)*100);
+
+      let bodyHtml='';
+      if(hasOpts){
+        bodyHtml=`<div class="options">${opts.map((o,idx)=>{
+          let cls='option';
+          if(prev){
+            if(optionMatchesAnswer(o,q.answer))cls+=' correct';
+            else if(prev.picked===idx&&!prev.correct)cls+=' wrong';
+          }
+          return `<button class="${cls}" data-opt="${idx}" ${prev?'disabled':''}><span class="opt-key">${idx+1}</span><span>${inline(o)}</span></button>`;
+        }).join('')}</div>`;
+      }else{
+        bodyHtml=`<textarea class="open-input" id="open-ans" placeholder="Type your answer here before revealing the reference answer…">${prev&&prev.text?esc(prev.text):''}</textarea>`;
+      }
+
+      const showAns=Boolean(prev);
+      const ansCls=showAns?`answer show ${prev&&prev.correct===false?'wrong-box':''}`:'answer';
+      const statusLabel=prev?(prev.correct?'✓ Correct':'✗ Needs review'):'Reference Answer';
+
+      $('#quiz').innerHTML=filterHtml+`<div class="card">
+        <div class="quiz-head"><span>Question ${qi+1} / ${list.length}</span><span>${esc(q.difficulty)} · ${esc(q.type)}</span></div>
+        <div class="progress"><i style="width:${progPct}%"></i></div>
+        <h2>${inline(q.question)}</h2>
+        ${bodyHtml}
+        <div class="${ansCls}" id="answer"><strong>${statusLabel}:</strong> ${inline(q.answer)}<p>${inline(q.explanation||'')}</p>${cite(q.source)}</div>
+        <div class="controls">
+          <button class="action" id="qprev">← Prev</button>
+          ${!hasOpts&&!prev?'<button class="action primary" id="reveal">Reveal Answer</button>':''}
+          ${!hasOpts?'<button class="action good" id="mark-ok">I got it right</button><button class="action bad" id="mark-miss">Need review</button>':''}
+          <button class="action primary" id="qnext">Next →</button>
+        </div>
+        <div class="kbd-hint">Shortcuts: ${hasOpts?'1–'+opts.length+' answer · ':''}← / → navigate</div>
+      </div></div>`;
+
+      bindQuizFilters();
+      document.querySelectorAll('[data-opt]').forEach(btn=>{
+        btn.onclick=()=>{
+          const idx=Number(btn.dataset.opt), pickedOpt=opts[idx];
+          const ok=optionMatchesAnswer(pickedOpt,q.answer);
+          qState.answers[q._idx]={picked:idx,correct:ok};
+          if(ok){qState.missed=qState.missed.filter(x=>x!==q._idx)}
+          else if(!qState.missed.includes(q._idx)){qState.missed.push(q._idx)}
+          saveQ();renderQuiz();
+        };
+      });
+      const rev=$('#reveal');if(rev)rev.onclick=()=>$('#answer').classList.add('show');
+      const okBtn=$('#mark-ok');if(okBtn)okBtn.onclick=()=>{const txt=($('#open-ans')&&$('#open-ans').value)||'';qState.answers[q._idx]={text:txt,correct:true};qState.missed=qState.missed.filter(x=>x!==q._idx);saveQ();qi++;renderQuiz()};
+      const missBtn=$('#mark-miss');if(missBtn)missBtn.onclick=()=>{const txt=($('#open-ans')&&$('#open-ans').value)||'';qState.answers[q._idx]={text:txt,correct:false};if(!qState.missed.includes(q._idx))qState.missed.push(q._idx);saveQ();renderQuiz()};
+      $('#qprev').onclick=()=>{qi--;renderQuiz()};
+      $('#qnext').onclick=()=>{qi++;renderQuiz()};
+    }
+
+    function bindQuizFilters(){
+      document.querySelectorAll('[data-qdiff]').forEach(b=>b.onclick=()=>{qDiff=b.dataset.qdiff;qi=0;renderQuiz()});
+      const mBtn=$('#q-missed-btn');if(mBtn)mBtn.onclick=()=>{qMissedOnly=!qMissedOnly;qi=0;renderQuiz()};
+      const rBtn=$('#q-reset');if(rBtn)rBtn.onclick=()=>{qState={answers:{},missed:[]};qMissedOnly=false;qi=0;saveQ();renderQuiz()};
+    }
+    renderQuiz();
+
+    // Flashcards with tag filters, confidence ratings, unmastered filter, shuffle, keyboard shortcuts
+    const cardKey='sa:v2:'+p.title+':cards';
+    let cRatings={};
+    try{const saved=JSON.parse(store.get(cardKey,'{}'));if(saved&&typeof saved==='object')cRatings=saved}catch{}
+    const saveC=()=>store.set(cardKey,JSON.stringify(cRatings));
+    const allCards=(p.flashcards||[]).map((c,idx)=>Object.assign({},c,{_idx:idx}));
+    const allTags=[...new Set(allCards.flatMap(c=>c.tags||[]))].slice(0,10);
+    let cTag='all',cDueOnly=false,ci=0,cardOrder=allCards.map(c=>c._idx);
+
+    function filteredCards(){
+      return cardOrder.map(id=>allCards[id]).filter(c=>{
+        if(cTag!=='all'&&!(c.tags||[]).includes(cTag))return false;
+        if(cDueOnly&&cRatings[c._idx]==='mastered')return false;
+        return true;
+      });
+    }
+
+    function renderCards(){
+      if(!allCards.length){$('#cards').innerHTML=empty('flashcards');return}
+      const list=filteredCards();
+      const masteredCount=allCards.filter(c=>cRatings[c._idx]==='mastered').length;
+      const pct=Math.round((masteredCount/allCards.length)*100);
+      const headerHtml=`<div class="flash-wrap"><div class="filter-bar"><div class="chips"><button class="action small ${cTag==='all'?'active-chip':''}" data-ctag="all">All (${allCards.length})</button>${allTags.map(t=>`<button class="action small ${cTag===t?'active-chip':''}" data-ctag="${esc(t)}">#${esc(t)}</button>`).join('')}</div><div class="chips"><button class="action small ${cDueOnly?'active-chip':''}" id="c-due-btn">Due (${allCards.length-masteredCount})</button><button class="action small" id="c-shuffle">Shuffle</button></div></div>`;
+
+      if(!list.length){
+        $('#cards').innerHTML=headerHtml+`<div class="card empty">All cards in this filter are mastered!</div></div>`;
+        bindCardFilters();return;
+      }
+
+      ci=((ci%list.length)+list.length)%list.length;
+      const c=list[ci], rating=cRatings[c._idx]||'';
+      $('#cards').innerHTML=headerHtml+`
+        <div class="quiz-head"><span>Card ${ci+1} / ${list.length}</span><span>${masteredCount}/${allCards.length} mastered (${pct}%)</span></div>
+        <div class="progress"><i style="width:${pct}%"></i></div>
+        <div class="flashcard" id="flash"><div class="flash-inner">
+          <div class="face front"><div><div class="muted" style="font-size:.82rem;margin-bottom:10px">Click or press Space to flip</div>${inline(c.front)}</div></div>
+          <div class="face back"><div>${inline(c.back)}${cite(c.source)}</div></div>
+        </div></div>
+        <div class="controls">
+          <button class="action" id="prev">← Prev</button>
+          <button class="action primary" id="flip">Flip</button>
+          <button class="action bad ${rating==='again'?'active-chip':''}" data-rate="again">1 · Again</button>
+          <button class="action ${rating==='good'?'active-chip':''}" data-rate="good">2 · Good</button>
+          <button class="action good ${rating==='mastered'?'active-chip':''}" data-rate="mastered">3 · Mastered</button>
+          <button class="action" id="next">Next →</button>
+        </div>
+        <div style="margin-top:10px">${(c.tags||[]).map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}</div>
+        <div class="kbd-hint">Shortcuts: Space flip · 1/2/3 rate · ← / → navigate</div>
+      </div>`;
+
+      bindCardFilters();
+      const flip=()=>$('#flash').classList.toggle('flipped');
+      $('#flash').onclick=flip;$('#flip').onclick=flip;
+      $('#prev').onclick=()=>{ci--;renderCards()};
+      $('#next').onclick=()=>{ci++;renderCards()};
+      document.querySelectorAll('[data-rate]').forEach(b=>b.onclick=()=>{
+        cRatings[c._idx]=b.dataset.rate;saveC();ci++;renderCards();
+      });
+    }
+
+    function bindCardFilters(){
+      document.querySelectorAll('[data-ctag]').forEach(b=>b.onclick=()=>{cTag=b.dataset.ctag;ci=0;renderCards()});
+      const dBtn=$('#c-due-btn');if(dBtn)dBtn.onclick=()=>{cDueOnly=!cDueOnly;ci=0;renderCards()};
+      const sBtn=$('#c-shuffle');if(sBtn)sBtn.onclick=()=>{for(let i=cardOrder.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[cardOrder[i],cardOrder[j]]=[cardOrder[j],cardOrder[i]]}ci=0;renderCards()};
+    }
+    renderCards();
+
+    // Tabs, Search, Theme, Keyboard Shortcuts, JSON Download
+    let activeTab='overview';
+    document.addEventListener('click',e=>{
+      const b=e.target.closest('[data-tab]');if(!b)return;
+      activeTab=b.dataset.tab;
+      document.querySelectorAll('.tab,.panel').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');$(`[data-panel="${activeTab}"]`).classList.add('active');
+    });
+    document.addEventListener('keydown',e=>{
+      if(['INPUT','TEXTAREA'].includes(document.activeElement.tagName))return;
+      if(activeTab==='quiz'){
+        if(e.key==='ArrowRight'){qi++;renderQuiz()}
+        else if(e.key==='ArrowLeft'){qi--;renderQuiz()}
+        else if(/^[1-4]$/.test(e.key)){const opt=document.querySelector(`[data-opt="${Number(e.key)-1}"]`);if(opt&&!opt.disabled)opt.click()}
+      }else if(activeTab==='cards'){
+        if(e.code==='Space'){e.preventDefault();const fl=$('#flash');if(fl)fl.classList.toggle('flipped')}
+        else if(e.key==='ArrowRight'){ci++;renderCards()}
+        else if(e.key==='ArrowLeft'){ci--;renderCards()}
+        else if(e.key==='1'){const b=document.querySelector('[data-rate="again"]');if(b)b.click()}
+        else if(e.key==='2'){const b=document.querySelector('[data-rate="good"]');if(b)b.click()}
+        else if(e.key==='3'){const b=document.querySelector('[data-rate="mastered"]');if(b)b.click()}
+      }
+    });
+    $('#search').addEventListener('input',e=>{
+      const q=e.target.value.trim().toLowerCase();let shown=0,total=0;
+      document.querySelectorAll('.searchable').forEach(x=>{
+        total++;const ok=!q||x.textContent.toLowerCase().includes(q);
+        x.style.display=ok?'':'none';if(ok)shown++;
+      });
+      $('#match-badge').textContent=q?`${shown}/${total} matched`:'';
+    });
+    const saved=store.get('sa-theme','');if(saved)document.documentElement.dataset.theme=saved;
+    $('#theme').onclick=()=>{const v=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=v;store.set('sa-theme',v)};
+    $('#download').onclick=()=>{const b=new Blob([JSON.stringify(p,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(p.title||'study-pack').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.json';a.click();URL.revokeObjectURL(a.href)};
+  })();
+  </script>
+</body>
+</html>

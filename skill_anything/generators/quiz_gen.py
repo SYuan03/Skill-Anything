@@ -14,12 +14,19 @@ import re
 from pathlib import Path
 
 from skill_anything.generators._budget import allocate_quota
-from skill_anything.generators._concurrent import LLMCache, cache_key, map_llm, resolve_fast_model
+from skill_anything.generators._concurrent import (
+    LLMCache,
+    cache_key,
+    language_instruction,
+    map_llm,
+    resolve_fast_model,
+)
 from skill_anything.grounding import (
     citation_for_chunk,
     citation_from_evidence,
     dedupe_by_text,
     split_sections_for_generation,
+    split_sentences,
 )
 from skill_anything.models import Difficulty, KnowledgeChunk, QuestionType, QuizQuestion, Section
 
@@ -83,10 +90,12 @@ class QuizGenerator:
         cache_dir: Path | None = None,
         concurrency: int = 4,
         fast_model: str | None = None,
+        language: str = "auto",
     ) -> None:
         self.cache_dir = cache_dir
         self.concurrency = concurrency
         self.fast_model = fast_model
+        self.language = language
         self.diagnostics: dict[str, int | str] = {"mode": "not-run", "requested": 0, "accepted": 0, "rejected": 0}
 
     def generate(
@@ -141,15 +150,21 @@ class QuizGenerator:
         # Skip sections with quota 0.
         targets = [s for s in sections if quotas.get(s.id, 0) > 0]
 
-        def per_section(section: Section) -> list[dict] | None:
-            n = quotas.get(section.id, 0)
-            prompt = _QUIZ_PROMPT.format(
-                count=n,
-                section_title=section.title,
-                content=section.content[:5000],
+        lang_suffix = language_instruction(self.language)
+
+        def build_prompt(section: Section) -> str:
+            return (
+                _QUIZ_PROMPT.format(
+                    count=quotas.get(section.id, 0),
+                    section_title=section.title,
+                    content=section.content[:5000],
+                )
+                + lang_suffix
             )
+
+        def per_section(section: Section) -> list[dict] | None:
             raw = chat(
-                [{"role": "user", "content": prompt}],
+                [{"role": "user", "content": build_prompt(section)}],
                 temperature=0.4,
                 max_tokens=3072,
                 model=fast_model,
@@ -164,11 +179,7 @@ class QuizGenerator:
             concurrency=self.concurrency,
             cache=cache,
             key_fn=lambda s: cache_key(
-                _QUIZ_PROMPT.format(
-                    count=quotas.get(s.id, 0),
-                    section_title=s.title,
-                    content=s.content[:5000],
-                ),
+                build_prompt(s),
                 fast_model,
                 QUIZ_PROMPT_VERSION,
             ),
@@ -303,7 +314,7 @@ class QuizGenerator:
         for chunk in chunks:
             if len(questions) >= max_questions:
                 break
-            sentences = [s.strip() for s in chunk.content.split(".") if len(s.strip()) >= 15]
+            sentences = split_sentences(chunk.content, min_chars=12)
             for sentence in sentences[:2]:
                 if len(questions) >= max_questions:
                     break

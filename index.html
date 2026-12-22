@@ -4,7 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
 <title>Skill-Anything | Any Source → Study Packs + Agent Skills</title>
-<meta name="description" content="Convert PDF, Video, Web, Audio, and Text into structured study packs with notes, quizzes, flashcards, exercises, and concept maps. Optionally export as SKILL.md for Claude Code, Cursor, and Codex."/>
+<meta name="description" content="Convert PDF, Video, Web, Audio, Text, Repos, and SKILL.md into citation-verified study packs, single-file offline interactive learning sites, Anki decks, and Agent Skills for Claude Code, Cursor, Codex, and Agensi."/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
@@ -62,7 +62,7 @@ a { color: inherit; text-decoration: none; }
 }
 .nav-brand {
   font-weight: 800; font-size: 18px; letter-spacing: -.5px;
-  display: flex; align-items: center; gap: 8px;
+  display: flex; align-items: center; gap: 0;
 }
 .nav-brand span { color: var(--teal); }
 .nav-links { display: flex; gap: 6px; }
@@ -140,10 +140,11 @@ a { color: inherit; text-decoration: none; }
 
 /* ── CODE BLOCK ── */
 .hero-code {
-  max-width: 560px; margin: 48px auto 0;
+  max-width: 720px; margin: 48px auto 0;
   background: var(--bg2); border: 1px solid var(--border); border-radius: 12px;
   padding: 20px 28px; text-align: left;
-  font-family: var(--mono); font-size: 14px; color: var(--ink2);
+  font-family: var(--mono); font-size: 13.5px; color: var(--ink2);
+  overflow-x: auto;
 }
 .hero-code .prompt { color: var(--teal); }
 .hero-code .cmd { color: var(--ink); }
@@ -167,8 +168,8 @@ a { color: inherit; text-decoration: none; }
 
 /* ── PIPELINE ── */
 .pipeline {
-  display: flex; align-items: center; justify-content: center; gap: 20px;
-  flex-wrap: wrap; margin-bottom: 64px;
+  display: flex; align-items: center; justify-content: center; gap: 16px;
+  flex-direction: column; margin-bottom: 64px;
 }
 .pipe-group {
   display: flex; flex-direction: column; gap: 8px; align-items: center;
@@ -177,7 +178,7 @@ a { color: inherit; text-decoration: none; }
   font-size: 11px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase;
   color: var(--ink3); margin-bottom: 4px;
 }
-.pipe-tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.pipe-tags { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .pipe-tag {
   font-size: 13px; font-weight: 600; padding: 8px 16px;
   border-radius: 8px; border: 1px solid;
@@ -185,7 +186,7 @@ a { color: inherit; text-decoration: none; }
 .pipe-tag.in { color: var(--teal); background: var(--teal-dim); border-color: rgba(45,212,191,.25); }
 .pipe-tag.out { color: var(--purple); background: var(--purple-dim); border-color: rgba(167,139,250,.25); }
 .pipe-arrow {
-  font-size: 24px; color: var(--ink3); flex-shrink: 0;
+  font-size: 20px; color: var(--ink3); flex-shrink: 0; transform: rotate(90deg);
 }
 
 /* ── FEATURE GRID ── */
@@ -308,6 +309,8 @@ a { color: inherit; text-decoration: none; }
 }
 .badge-study { color: var(--purple); background: var(--purple-dim); }
 .badge-skill { color: var(--teal); background: var(--teal-dim); }
+.badge-web { color: var(--amber); background: var(--amber-dim); }
+.badge-anki { color: var(--green); background: var(--green-dim); }
 .preview-card-header h4 {
   font-size: 14px; font-weight: 600;
 }
@@ -432,62 +435,66 @@ a { color: inherit; text-decoration: none; }
 
 <!-- HERO -->
 <section class="hero">
-  <div class="hero-badge anim">Open Source Learning + Agent Knowledge Tool</div>
+  <div class="hero-badge anim">v0.4.1 &middot; Citation-Verified Study Packs &amp; Agent Skills</div>
   <h1 class="anim anim-d1"><span class="grad">Skill-Anything</span></h1>
   <p class="hero-sub anim anim-d2">
-    Any Source &rarr; Study Pack first, Skill export when needed.<br/>
-    Convert PDF, Video, Web, Audio, and Text into notes, quizzes, flashcards, exercises, and optional `SKILL.md` exports for Claude Code, Cursor &amp; Codex.
+    Any Source &rarr; Grounded Study Pack, Interactive Offline Site, Anki Deck &amp; Agent Skill.<br/>
+    Turn PDFs, videos, webpages, audio, Markdown, and GitHub repos into citation-verified notes, auto-graded quizzes, flip flashcards, and portable <code>SKILL.md</code> packages.
   </p>
   <div class="hero-actions anim anim-d3">
-    <a href="https://github.com/SYuan03/Skill-Anything#quick-start" class="btn-primary" target="_blank" rel="noopener">
-      Get Started &rarr;
+    <a href="assets/live-demo/index.html" class="btn-primary">
+      &#9654; Try Live Study Pack &rarr;
     </a>
-    <a href="#demo" class="btn-secondary">
-      View Demo
+    <a href="https://github.com/SYuan03/Skill-Anything#quick-start" class="btn-secondary" target="_blank" rel="noopener">
+      Get Started on GitHub
+    </a>
+    <a href="assets/demo.html" class="btn-secondary">
+      CLI Pipeline Demo
     </a>
   </div>
   <div class="hero-code anim anim-d4" id="hero-terminal">
     <div class="typed-line" data-delay="0"><span class="prompt">$</span> <span class="cmd">pip install skill-anything[all]</span></div>
-    <div class="typed-line" data-delay="800"><span class="prompt">$</span> <span class="cmd">sa auto paper.pdf</span> <span class="comment">&nbsp;# generate a study pack</span></div>
-    <div class="typed-line" data-delay="1600"><span class="prompt">$</span> <span class="cmd">sa export output/paper.yaml --format skill</span> <span class="comment">&nbsp;# optional SKILL.md export</span></div>
+    <div class="typed-line" data-delay="700"><span class="prompt">$</span> <span class="cmd">sa auto paper.pdf --format all --lang en</span> <span class="comment">&nbsp;# study + site + anki + skill</span></div>
+    <div class="typed-line" data-delay="1400"><span class="prompt">$</span> <span class="cmd">sa audit output/paper.yaml --strict</span> <span class="comment">&nbsp;# verify verbatim source quotes</span></div>
+    <div class="typed-line" data-delay="2100"><span class="prompt">$</span> <span class="cmd">sa share output/paper.yaml</span> <span class="comment">&nbsp;# single-file offline site + ZIP</span></div>
   </div>
 </section>
 
 <!-- PIPELINE -->
 <section class="section" id="features">
   <div class="section-label anim">How It Works</div>
-  <div class="section-title anim anim-d1">Any Source In, Structured Packs Out</div>
-  <div class="section-desc anim anim-d2">Raw material does not start as a skill. Skill-Anything first builds a structured study pack, then optionally exports that pack as an AI-agent-ready skill.</div>
+  <div class="section-title anim anim-d1">Any Source In, Verified Learning Systems Out</div>
+  <div class="section-desc anim anim-d2">Section-aware map-reduce synthesis with disk caching, verbatim source citations, and five portable output targets—for humans and AI agents alike.</div>
 
   <div class="pipeline anim anim-d3">
     <div class="pipe-group">
-      <div class="pipe-group-label">Inputs</div>
+      <div class="pipe-group-label">7 Inputs</div>
       <div class="pipe-tags">
         <span class="pipe-tag in">PDF</span>
         <span class="pipe-tag in">Video</span>
         <span class="pipe-tag in">Web</span>
         <span class="pipe-tag in">Audio</span>
         <span class="pipe-tag in">Text</span>
+        <span class="pipe-tag in">GitHub Repo</span>
+        <span class="pipe-tag in">SKILL.md</span>
       </div>
     </div>
     <div class="pipe-arrow">&rarr;</div>
     <div class="pipe-group">
-      <div class="pipe-group-label">Skill-Anything</div>
+      <div class="pipe-group-label">Grounded Map-Reduce</div>
       <div class="pipe-tags">
-        <span class="pipe-tag" style="color:var(--amber);background:var(--amber-dim);border-color:rgba(251,191,36,.25);">AI Engine</span>
+        <span class="pipe-tag" style="color:var(--amber);background:var(--amber-dim);border-color:rgba(251,191,36,.25);">AI Engine + Verifier</span>
       </div>
     </div>
     <div class="pipe-arrow">&rarr;</div>
     <div class="pipe-group">
-      <div class="pipe-group-label">Outputs</div>
+      <div class="pipe-group-label">5 Output Targets</div>
       <div class="pipe-tags">
-        <span class="pipe-tag out">Study Pack</span>
+        <span class="pipe-tag out">12-Section Guide</span>
+        <span class="pipe-tag out">Offline HTML Site</span>
+        <span class="pipe-tag out">Anki TSV</span>
         <span class="pipe-tag out">SKILL.md</span>
-        <span class="pipe-tag out">Quiz</span>
-        <span class="pipe-tag out">Flashcards</span>
-        <span class="pipe-tag out">Notes</span>
-        <span class="pipe-tag out">Exercises</span>
-        <span class="pipe-tag out">Concept Map</span>
+        <span class="pipe-tag out">Structured YAML</span>
       </div>
     </div>
   </div>
@@ -499,50 +506,50 @@ a { color: inherit; text-decoration: none; }
       <div class="stat-label">Study Guide Sections</div>
     </div>
     <div class="stat">
-      <div class="stat-val purple">6</div>
-      <div class="stat-label">Quiz Question Types</div>
+      <div class="stat-val purple">7</div>
+      <div class="stat-label">Supported Source Types</div>
     </div>
     <div class="stat">
       <div class="stat-val amber">5</div>
-      <div class="stat-label">Source Formats</div>
+      <div class="stat-label">Portable Output Formats</div>
     </div>
     <div class="stat">
-      <div class="stat-val green">3</div>
-      <div class="stat-label">AI Tool Integrations</div>
+      <div class="stat-val green">100%</div>
+      <div class="stat-label">Verifiable Quote Gate</div>
     </div>
   </div>
 
   <!-- FEATURES -->
   <div class="features">
     <div class="feat">
-      <div class="feat-icon teal">&#x1F4DD;</div>
-      <h3>12-Section Study Guide</h3>
-      <p>Auto-generated notes, summary, glossary, cheat sheet, and concept map from any source material.</p>
+      <div class="feat-icon green">&#x2705;</div>
+      <h3>Verifiable Citations &amp; Strict Audit</h3>
+      <p>Every LLM quiz question, flashcard, and exercise requires a verbatim source quote verified against the source text, gated by <code>sa audit --strict</code>.</p>
     </div>
     <div class="feat">
-      <div class="feat-icon purple">&#x2753;</div>
-      <h3>6 Quiz Types</h3>
-      <p>MCQ, True/False, Fill-in-the-blank, Short Answer, Scenario, and Comparison questions with A-F grading.</p>
+      <div class="feat-icon teal">&#x1F310;</div>
+      <h3>Offline Interactive HTML Site</h3>
+      <p>Zero-dependency single-file <code>index.html</code> with clickable auto-graded quizzes, missed-question retry, flip flashcards, Markdown tables &amp; code, search, and dark mode.</p>
     </div>
     <div class="feat">
-      <div class="feat-icon amber">&#x1F5C3;</div>
-      <h3>Spaced Repetition</h3>
-      <p>Auto-generated flashcards with multi-round CLI review mode for long-term retention.</p>
+      <div class="feat-icon purple">&#x26A1;</div>
+      <h3>Long-Source Map-Reduce + Cache</h3>
+      <p>Handles full books, multi-hour talks, and repos with parallel per-section processing, ordered prompt windows, FAST/SMART model tiers, and atomic disk caching.</p>
     </div>
     <div class="feat">
-      <div class="feat-icon green">&#x1F310;</div>
-      <h3>Any Source</h3>
-      <p>PDF, YouTube videos, web pages, audio, Markdown &mdash; auto-detect and extract knowledge from any format.</p>
+      <div class="feat-icon amber">&#x1F9E0;</div>
+      <h3>6 Quiz Types &amp; Anki Export</h3>
+      <p>MCQ, True/False, Fill-in-the-Blank, Short Answer, Scenario, and Comparison questions plus import-ready UTF-8 Anki TSV decks with tags and citations.</p>
     </div>
     <div class="feat">
-      <div class="feat-icon rose">&#x1F916;</div>
-      <h3>Any LLM</h3>
-      <p>Works with OpenAI, DeepSeek, Qwen, Ollama, or any OpenAI-compatible API. Falls back to rule-based generation.</p>
+      <div class="feat-icon rose">&#x1F30D;</div>
+      <h3>Cross-Lingual Output (<code>--lang</code>)</h3>
+      <p>Generate Chinese, Japanese, Spanish, or English study packs from any source while keeping verbatim evidence quotes in the original source language.</p>
     </div>
     <div class="feat">
-      <div class="feat-icon blue">&#x1F517;</div>
-      <h3>Claude Code / Cursor / Codex</h3>
-      <p>Export the generated pack as a standard SKILL.md directory and reuse the material as an AI skill.</p>
+      <div class="feat-icon blue">&#x1F916;</div>
+      <h3>Agent Skill Ready (Claude / Cursor / Agensi)</h3>
+      <p>Export child <code>SKILL.md</code> packages, validate with <code>sa lint</code>, bundle with <code>sa package</code>, or run Skill-Anything itself directly inside your AI agent with zero API keys.</p>
     </div>
   </div>
 </section>
@@ -550,53 +557,85 @@ a { color: inherit; text-decoration: none; }
 <!-- OUTPUT PREVIEW -->
 <section class="section" id="output">
   <div class="section-label">Output Formats</div>
-  <div class="section-title">Two Formats, One Core Artifact</div>
-  <div class="section-desc">Generate a study pack for yourself, then optionally export the same material as a SKILL.md directory for your AI tools. Or do both in one run.</div>
+  <div class="section-title">One Pack, Four Ways to Learn &amp; Share</div>
+  <div class="section-desc">Generate everything with <code>--format all</code> or export any existing YAML pack into a Markdown guide, single-file web app, Anki deck, or Agent Skill.</div>
 
   <div class="preview-grid">
     <!-- Study Guide Format -->
     <div class="preview-card">
       <div class="preview-card-header">
-        <span class="badge badge-study">Study Guide</span>
+        <span class="badge badge-study">Study Pack</span>
         <h4>sa auto paper.pdf</h4>
       </div>
       <div class="preview-card-body">
-        <span class="cmt"># 3 files generated:</span><br/>
+        <span class="cmt"># Default outputs:</span><br/>
         output/<br/>
-        &nbsp;&nbsp;<span class="fn">paper.yaml</span>&nbsp;&nbsp;&nbsp;<span class="cmt"># structured data</span><br/>
+        &nbsp;&nbsp;<span class="fn">paper.yaml</span>&nbsp;&nbsp;&nbsp;<span class="cmt"># structured data + citations</span><br/>
         &nbsp;&nbsp;<span class="fn">paper.md</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># 12-section study guide</span><br/>
         &nbsp;&nbsp;<span class="fn">paper-concept-map.png</span><br/>
         <br/>
-        <span class="cmt"># Interactive commands:</span><br/>
-        <span class="kw">$</span> sa quiz output/paper.yaml<br/>
+        <span class="cmt"># Interactive CLI &amp; quality gate:</span><br/>
+        <span class="kw">$</span> sa quiz output/paper.yaml -d hard<br/>
         <span class="kw">$</span> sa review output/paper.yaml<br/>
-        <span class="kw">$</span> sa info output/paper.yaml
+        <span class="kw">$</span> sa audit output/paper.yaml --strict
+      </div>
+    </div>
+
+    <!-- Offline Web Format -->
+    <div class="preview-card">
+      <div class="preview-card-header">
+        <span class="badge badge-web">Offline Site</span>
+        <h4>sa share output/paper.yaml</h4>
+      </div>
+      <div class="preview-card-body">
+        <span class="cmt"># Zero-dependency interactive site + ZIP:</span><br/>
+        output/<br/>
+        &nbsp;&nbsp;<span class="fn">paper-site/index.html</span>&nbsp;<span class="cmt"># open anywhere offline</span><br/>
+        &nbsp;&nbsp;<span class="fn">paper-share.zip</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># ready to send</span><br/>
+        <br/>
+        <span class="cmt"># Built-in browser features:</span><br/>
+        &bull; Clickable MCQ / True-False auto-grading<br/>
+        &bull; Missed-question retry &amp; localStorage score<br/>
+        &bull; Flip cards (Again / Good / Mastered) + tags<br/>
+        &bull; Full Markdown tables, code blocks &amp; dark mode
+      </div>
+    </div>
+
+    <!-- Anki Format -->
+    <div class="preview-card">
+      <div class="preview-card-header">
+        <span class="badge badge-anki">Anki Deck</span>
+        <h4>sa export output/paper.yaml -f anki</h4>
+      </div>
+      <div class="preview-card-body">
+        <span class="cmt"># Import-ready UTF-8 TSV:</span><br/>
+        output/<br/>
+        &nbsp;&nbsp;<span class="fn">paper-anki.tsv</span>&nbsp;<span class="cmt"># flashcards + quiz items</span><br/>
+        <br/>
+        <span class="cmt"># Anki headers embedded automatically:</span><br/>
+        <span class="str">#separator:Tab</span><br/>
+        <span class="str">#html:true</span><br/>
+        <span class="str">#columns:Front	Back	Tags</span><br/>
+        <span class="cmt"># File &rarr; Import in Anki (no add-on required)</span>
       </div>
     </div>
 
     <!-- SKILL.md Format -->
     <div class="preview-card">
       <div class="preview-card-header">
-        <span class="badge badge-skill">SKILL.md</span>
-        <h4>sa export output/paper.yaml --format skill</h4>
+        <span class="badge badge-skill">Agent Skill</span>
+        <h4>sa export output/paper.yaml -f skill</h4>
       </div>
       <div class="preview-card-body">
-        <span class="cmt"># Agent-ready skill export:</span><br/>
+        <span class="cmt"># Agent-ready skill package:</span><br/>
         output/paper/<br/>
         &nbsp;&nbsp;<span class="fn">SKILL.md</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># frontmatter + core knowledge</span><br/>
-        &nbsp;&nbsp;<span class="fn">references/</span><br/>
-        &nbsp;&nbsp;&nbsp;&nbsp;detailed-notes.md<br/>
-        &nbsp;&nbsp;&nbsp;&nbsp;glossary.md<br/>
-        &nbsp;&nbsp;&nbsp;&nbsp;learning-path.md<br/>
-        &nbsp;&nbsp;<span class="fn">assets/</span><br/>
-        &nbsp;&nbsp;&nbsp;&nbsp;quiz.yaml&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># 20-40 questions</span><br/>
-        &nbsp;&nbsp;&nbsp;&nbsp;flashcards.yaml&nbsp;<span class="cmt"># 25-50 cards</span><br/>
-        &nbsp;&nbsp;&nbsp;&nbsp;exercises.yaml<br/>
-        &nbsp;&nbsp;<span class="fn">scripts/</span><br/>
-        &nbsp;&nbsp;&nbsp;&nbsp;quiz.py&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># standalone runner</span><br/>
+        &nbsp;&nbsp;<span class="fn">references/</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># detailed-notes, glossary, path</span><br/>
+        &nbsp;&nbsp;<span class="fn">assets/</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cmt"># quiz, flashcards, exercises</span><br/>
+        &nbsp;&nbsp;<span class="fn">scripts/quiz.py</span>&nbsp;&nbsp;<span class="cmt"># standalone quiz runner</span><br/>
         <br/>
-        <span class="cmt"># Use in Claude Code / Cursor / Codex:</span><br/>
-        <span class="kw">$</span> cp -r output/paper/ ~/.claude/skills/
+        <span class="cmt"># Lint &amp; package for Claude / Cursor / Agensi:</span><br/>
+        <span class="kw">$</span> sa lint output/paper/ &amp;&amp; sa package output/paper/
       </div>
     </div>
   </div>
@@ -604,29 +643,33 @@ a { color: inherit; text-decoration: none; }
 
 <!-- DEMO -->
 <section class="section" id="demo">
-  <div class="section-label">Demo</div>
-  <div class="section-title">See It In Action</div>
-  <div class="section-desc">Full interactive demo with generation pipeline animation, quiz session, and output explorer.</div>
+  <div class="section-label">Live Interactive Demo</div>
+  <div class="section-title">Click Through a Real Generated Study Pack</div>
+  <div class="section-desc">Built directly with Skill-Anything&rsquo;s <code>WebExporter</code> from <em>Attention Is All You Need</em>&mdash;try the auto-graded quiz, flip cards, search, tables, and dark mode right in your browser.</div>
 
   <div class="demo-container">
     <div class="demo-header">
       <div class="demo-dot r"></div>
       <div class="demo-dot y"></div>
       <div class="demo-dot g"></div>
-      <div class="demo-title-bar">skill-anything &mdash; demo</div>
+      <div class="demo-title-bar">skill-anything &mdash; live interactive output &amp; pipeline preview</div>
     </div>
     <div class="demo-body">
       <img id="demo-gif" src="assets/demo.svg" alt="Skill-Anything Demo"
            style="width:100%;max-width:820px;"
            onerror="this.style.display='none';document.getElementById('demo-fallback').style.display='block'"/>
       <div id="demo-fallback" class="demo-fallback">
-        <p style="font-size:18px;font-weight:700;margin-bottom:12px;color:var(--ink);">Interactive Demo Available</p>
-        <p>Click below to open the full interactive demo with pipeline animation, quiz mode, and output explorer.</p>
+        <p style="font-size:18px;font-weight:700;margin-bottom:12px;color:var(--ink);">Interactive Demos Available</p>
+        <p>Launch a real generated offline study pack site or watch the CLI pipeline showcase.</p>
       </div>
-      <br/>
-      <a href="assets/demo.html" class="demo-link">
-        Open Interactive Demo &rarr;
-      </a>
+      <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:20px;">
+        <a href="assets/live-demo/index.html" class="btn-primary">
+          &#9654; Launch Live Study Pack Site &rarr;
+        </a>
+        <a href="assets/demo.html" class="btn-secondary">
+          Open CLI Pipeline Walkthrough &rarr;
+        </a>
+      </div>
     </div>
   </div>
 </section>
@@ -634,33 +677,33 @@ a { color: inherit; text-decoration: none; }
 <!-- QUICK START -->
 <section class="section" id="quickstart">
   <div class="section-label">Quick Start</div>
-  <div class="section-title">Up and Running in 4 Steps</div>
-  <div class="section-desc">From install to your first study pack in under a minute, with skill export available when you need it.</div>
+  <div class="section-title">From Raw Source to Verified Pack in 4 Commands</div>
+  <div class="section-desc">Use the Python CLI for high-concurrency local runs, or install <code>skills/skill-anything/</code> directly inside Claude Code, Cursor, Codex, or Agensi.</div>
 
   <div class="steps">
     <div class="step">
       <div class="step-num">1</div>
       <h3>Install</h3>
-      <p style="color:var(--ink2);font-size:14px;">Install via pip with all source format support.</p>
+      <p style="color:var(--ink2);font-size:14px;">Install with all source parsers (PDF, video, web, audio, repo).</p>
       <code>pip install skill-anything[all]</code>
     </div>
     <div class="step">
       <div class="step-num">2</div>
-      <h3>Generate</h3>
-      <p style="color:var(--ink2);font-size:14px;">Point it at any source &mdash; PDF, video, web, audio, or text.</p>
-      <code>sa auto paper.pdf</code>
+      <h3>Generate All Formats</h3>
+      <p style="color:var(--ink2);font-size:14px;">Build study guide, offline site, Anki deck, and Agent Skill in any language.</p>
+      <code>sa auto paper.pdf -f all --lang en</code>
     </div>
     <div class="step">
       <div class="step-num">3</div>
-      <h3>Learn</h3>
-      <p style="color:var(--ink2);font-size:14px;">Take an interactive quiz, review flashcards, or browse the study guide.</p>
-      <code>sa quiz output/paper.yaml</code>
+      <h3>Verify Citations</h3>
+      <p style="color:var(--ink2);font-size:14px;">Audit verbatim source quotes and structural completeness deterministically.</p>
+      <code>sa audit output/paper.yaml --strict</code>
     </div>
     <div class="step">
       <div class="step-num">4</div>
-      <h3>Export as Skill</h3>
-      <p style="color:var(--ink2);font-size:14px;">Optionally export the generated pack as SKILL.md for Claude Code, Cursor, or Codex.</p>
-      <code>sa export output/paper.yaml -f skill</code>
+      <h3>Share or Study</h3>
+      <p style="color:var(--ink2);font-size:14px;">Package a standalone offline HTML site + ZIP, or drill interactively in CLI.</p>
+      <code>sa share output/paper.yaml</code>
     </div>
   </div>
 </section>

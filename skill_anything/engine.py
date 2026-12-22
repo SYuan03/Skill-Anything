@@ -43,6 +43,7 @@ class Engine:
         concurrency: int | None = None,
         cache_enabled: bool = True,
         cache_dir: str | Path | None = None,
+        language: str | None = None,
     ) -> None:
         if concurrency is None:
             try:
@@ -51,6 +52,7 @@ class Engine:
                 concurrency = 6
         self.concurrency = max(1, concurrency)
         self.cache_enabled = cache_enabled
+        self.language = (language or os.getenv("SKILL_ANYTHING_LANG") or "auto").strip() or "auto"
         env_cache = os.getenv("SKILL_ANYTHING_CACHE_DIR")
         if cache_dir is not None:
             self.cache_dir = Path(cache_dir)
@@ -345,16 +347,16 @@ class Engine:
             cache_root = self.cache_dir / slug
 
         knowledge_gen = KnowledgeGenerator(
-            cache_dir=cache_root, concurrency=self.concurrency,
+            cache_dir=cache_root, concurrency=self.concurrency, language=self.language,
         )
         quiz_gen = QuizGenerator(
-            cache_dir=cache_root, concurrency=self.concurrency,
+            cache_dir=cache_root, concurrency=self.concurrency, language=self.language,
         )
         flashcard_gen = FlashcardGenerator(
-            cache_dir=cache_root, concurrency=self.concurrency,
+            cache_dir=cache_root, concurrency=self.concurrency, language=self.language,
         )
         practice_gen = PracticeGenerator(
-            cache_dir=cache_root, concurrency=self.concurrency,
+            cache_dir=cache_root, concurrency=self.concurrency, language=self.language,
         )
 
         # Flatten for back-compat tools that walk chunks directly.
@@ -394,6 +396,7 @@ class Engine:
                 "total_flashcards": len(flashcards),
                 "total_exercises": len(exercises),
                 "total_glossary": len(knowledge.glossary),
+                "language": self.language,
                 "generation_budget": budgets,
                 "grounding": {
                     "knowledge_evidence": len(knowledge.citations),

@@ -127,7 +127,7 @@
 <!-- ════════════════════════════════════════ -->
 <text y="68" class="prompt"><tspan x="20">$</tspan></text>
 
-<!-- Typing: "sa auto transformer-paper.pdf --format skill" -->
+<!-- Typing: "sa auto transformer-paper.pdf -f skill" -->
 <text y="68" x="36" class="cmd phase1 p1-d0">s</text>
 <text y="68" x="44" class="cmd phase1 p1-d1">a</text>
 <text y="68" x="56" class="cmd phase1 p1-d2">a</text>

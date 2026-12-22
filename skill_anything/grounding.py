@@ -8,9 +8,21 @@ normalisation.  Generated prose alone is never accepted as evidence.
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 
 from skill_anything.models import KnowledgeChunk, Section, SourceCitation
+
+
+def split_sentences(text: str, *, min_chars: int = 8) -> list[str]:
+    """Split text into sentences across Western (.!?) and CJK (。！？) punctuation."""
+    raw_parts = re.split(r"(?<=[.!?。！？])\s+|\n+|(?<=[。！？])", text)
+    cleaned: list[str] = []
+    for part in raw_parts:
+        s = part.strip()
+        if len(s) >= min_chars:
+            cleaned.append(s)
+    return cleaned
 
 
 def normalize_evidence(value: str) -> str:
@@ -158,11 +170,18 @@ def _split_chunk(chunk: KnowledgeChunk, max_chars: int) -> list[KnowledgeChunk]:
     remaining = chunk.content.strip()
     while len(remaining) > max_chars:
         candidate = remaining[: max_chars + 1]
-        breaks = [candidate.rfind("\n\n"), candidate.rfind(". "), candidate.rfind("\n")]
+        breaks = [
+            candidate.rfind("\n\n"),
+            candidate.rfind(". "),
+            candidate.rfind("。"),
+            candidate.rfind("！"),
+            candidate.rfind("？"),
+            candidate.rfind("\n"),
+        ]
         split_at = max(breaks)
         if split_at < max_chars // 2:
             split_at = max_chars
-        elif candidate[split_at : split_at + 2] == ". ":
+        elif candidate[split_at : split_at + 2] == ". " or candidate[split_at] in "。！？":
             split_at += 1
         pieces.append(remaining[:split_at].strip())
         remaining = remaining[split_at:].strip()

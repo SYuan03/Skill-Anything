@@ -5,7 +5,8 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge" alt="License"/></a>
   <a href="https://www.python.org"><img src="https://img.shields.io/badge/python-3.10+-3b82f6?style=for-the-badge" alt="Python"/></a>
-  <a href="#output-structure"><img src="https://img.shields.io/badge/outputs-12_sections-f59e0b?style=for-the-badge" alt="12 Output Sections"/></a>
+  <a href="https://syuan03.github.io/Skill-Anything/assets/live-demo/index.html"><img src="https://img.shields.io/badge/live_demo-try_study_pack-2dd4bf?style=for-the-badge" alt="Live Interactive Study Pack Demo"/></a>
+  <a href="#output-structure"><img src="https://img.shields.io/badge/outputs-5_formats-f59e0b?style=for-the-badge" alt="5 Output Formats"/></a>
   <a href="#quiz-types"><img src="https://img.shields.io/badge/quiz-6_types-a855f7?style=for-the-badge" alt="6 Quiz Types"/></a>
 </p>
 
@@ -16,127 +17,102 @@
 </p>
 
 <p align="center">
-  <a href="#v041">v0.4.1</a> •
-  <a href="#v04">v0.4</a> •
-  <a href="#whats-new-in-v03">v0.3</a> •
-  <a href="#whats-new-in-v02">v0.2</a> •
+  <strong>Turn any PDF, video, webpage, audio lecture, Markdown note, GitHub repo, or <code>SKILL.md</code> into a citation-verified study pack, single-file offline interactive learning site, Anki deck, and reusable Agent Skill.</strong>
+</p>
+
+<p align="center">
+  <a href="https://syuan03.github.io/Skill-Anything/assets/live-demo/index.html"><strong>▶ Try the Live Interactive Study Pack</strong></a> •
+  <a href="https://syuan03.github.io/Skill-Anything/">Landing Page</a> •
   <a href="#quick-start">Quick Start</a> •
-  <a href="#demo">Demo</a> •
-  <a href="#output-structure">Output</a> •
-  <a href="#skill-export">Skill Export</a> •
-  <a href="#environment-variables">Config</a> •
+  <a href="#use-skill-anything-itself-as-an-agent-skill-claude-code--codex--cursor--agensi">Agent Skill</a> •
   <a href="#cli-reference">CLI</a> •
-  <a href="#python-api">API</a> •
+  <a href="#python-api">Python API</a> •
   <a href="#faq">FAQ</a>
 </p>
 
 ---
 
+## 30-Second Start
+
+```bash
+pip install "skill-anything[all]"
+
+# Generate everything at once: 12-section study guide, offline HTML site, Anki TSV & SKILL.md
+sa auto paper.pdf --format all --lang en
+
+# Verify every quiz, flashcard, and exercise against verbatim source quotes
+sa audit output/paper.yaml --strict
+
+# Package a zero-dependency offline HTML learning site + ready-to-send ZIP
+sa share output/paper.yaml
+```
+
+> **Prefer using it directly inside Claude Code, Cursor, Codex, or Agensi with zero API keys?**
+> Copy [`skills/skill-anything/`](skills/skill-anything/SKILL.md) into `~/.claude/skills/` or `~/.cursor/skills/`, or run `sa package skills/skill-anything -o dist/skill-anything.zip`.
+
+---
+
+## Highlights
+
+- **Verifiable citations & strict audit (`sa audit --strict`)** — Every LLM-generated quiz question, flashcard, and exercise requires a verbatim quote checked against the source text; unsupported claims are rejected instead of hallucinated.
+- **Upgraded single-file offline HTML learning site (`sa share` / `--format web`)** — Zero external CDN/scripts; clickable auto-graded MCQ, True/False, and scenario quizzes, missed-question retry, flip flashcards with tag/due filters and 3-tier confidence ratings, keyboard shortcuts, full Markdown tables & code blocks, live search, and dark mode.
+- **Cross-lingual study packs (`--lang / -l`) & CJK support** — Generate notes, quizzes, and flashcards in any target language (e.g. English paper → `--lang zh` Chinese pack) while preserving verbatim source-language evidence quotes and CJK sentence/chunk boundaries.
+- **Built for long sources** — Section-aware map-reduce synthesis, ordered prompt windows for oversized chapters, concurrent execution (`--concurrency`), atomic disk caching, and FAST/SMART two-tier model routing.
+- **Portable everywhere (`--format all`)** — Emits 12-section Markdown guide, structured YAML, offline HTML site, import-ready Anki TSV (`--format anki`), and `SKILL.md` packages (`sa lint`, `sa package`, `sa import-skill`).
+- **Ready-to-run Agent Skill (`skills/skill-anything/`, v1.1.0)** — Includes zero-dependency local scripts for source extraction, strict quote validation, multi-format HTML/Anki/Markdown rendering, and SM-2 spaced repetition, plus optional Agensi hosted tools (Perplexity, Exa, Flux, ElevenLabs).
+
+---
+
+## Release History
+
 <a id="v041"></a>
 
-## v0.4.1 — Trust & Coverage
+<details open><summary><b>v0.4.1 — Trust, Coverage & Interactive Polish</b> (<a href="RELEASE_NOTES_v0.4.1.md">Release Notes</a>)</summary>
 
-v0.4.1 hardens the generated material so a successful command means more than valid JSON:
-
-- Every LLM-generated quiz question, flashcard, and exercise must include a verbatim source
-  quote. Skill-Anything verifies the quote against the supplied text and rejects unsupported
-  items.
-- Citations survive YAML round-trips and appear in Markdown, offline sites, Anki cards, and
-  exported Skill assets.
-- Oversized chapters are split into ordered prompt windows instead of silently discarding
-  everything after the first 5–6K characters.
-- `sa audit pack.yaml --strict` provides a deterministic CI gate for citation coverage,
-  duplicates, malformed options, and missing answers or solutions.
-- GitHub Actions now tests Python 3.10–3.13, runs Ruff, and builds a wheel on every push and PR.
-- Inline source text is no longer copied into `source_ref`, and cache writes are atomic.
+- Every LLM-generated quiz question, flashcard, and exercise must include a verbatim source quote verified against the supplied text; citations survive YAML round-trips and render across Markdown, offline HTML sites, Anki cards, and exported Skill assets.
+- Oversized chapters split into ordered prompt windows instead of silently discarding text after 5–6K characters.
+- `sa audit pack.yaml --strict [--json]` provides a deterministic CI gate for citation coverage, duplicates, malformed options, and missing answers/solutions.
+- Upgraded single-file HTML learning site (`WebExporter`) with clickable auto-graded quiz mode, missed-question retry, flashcard tag/due filters, keyboard shortcuts, full Markdown tables & fenced code blocks, and live search match counts.
+- Added `--lang / -l` (`SKILL_ANYTHING_LANG`) cross-lingual output and CJK sentence/chunk splitting (`。！？`), plus `sa package` for clean marketplace `.zip` bundles and Agent Skill `v1.1.0` (`skills/skill-anything/`).
+- GitHub Actions tests Python 3.10–3.13, runs Ruff, and builds a wheel on every push and PR.
 
 ```bash
 sa audit output/transformer-learning-pack.yaml --strict
 sa audit output/transformer-learning-pack.yaml --strict --json
 ```
 
-[Read the complete v0.4.1 release notes](RELEASE_NOTES_v0.4.1.md).
-
----
+</details>
 
 <a id="v04"></a>
 
-## 📣 What's New in v0.4 — Share & Learn
+<details><summary><b>v0.4 — Share & Learn (Offline Web Site + Anki Export)</b> (<a href="RELEASE_NOTES_v0.4.md">Release Notes</a>)</summary>
 
-> 🌈 **Turn any study pack into something you can actually hand to another person.**
+> Turn any study pack into something you can actually hand to another person — no Python, API key, or internet connection required.
 
-v0.4 adds portable outputs that work outside the Skill-Anything CLI. A recipient does not
-need Python, an API key, or an internet connection.
-
-- 🌐 **Offline interactive learning site** — one self-contained `index.html` with searchable
-  notes, glossary, quiz mode, flip cards, exercises, dark mode, printing, and progress saved
-  locally in the browser
-- 📦 **One-command share bundle** — `sa share pack.yaml` creates the site plus a ready-to-send
-  ZIP; the same site can be hosted directly on GitHub Pages, Cloudflare Pages, or Netlify
-- 🧠 **Anki integration** — `--format anki` exports flashcards *and* quiz questions as an
-  import-ready UTF-8 TSV with HTML fields and useful tags
-- ✨ **A real `--format all`** — now produces the study guide, structured YAML, agent Skill,
-  offline site, and Anki deck together
-- 🛠️ **Reliability polish** — caches now follow `--output`, unknown formats fail clearly,
-  portable exports avoid unnecessary image API calls, CLI dependencies support modern Click,
-  FAST/SMART model routing now reaches the real API calls, and the documented/default
-  concurrency is consistently 6; long inline text is also handled safely
-- 🎯 **More grounded generation** — quiz/card/exercise counts scale to the available source
-  evidence, and prompts explicitly reject unsupported facts instead of padding short notes
+- **Offline interactive learning site** — single self-contained `index.html` with searchable notes, glossary, quiz mode, flip cards, exercises, dark mode, printing, and `localStorage` progress.
+- **One-command share bundle** — `sa share pack.yaml` creates the site plus a ready-to-send ZIP deployable directly to GitHub Pages, Cloudflare Pages, or Netlify.
+- **Anki integration** — `--format anki` exports flashcards *and* quiz questions as an import-ready UTF-8 TSV with HTML fields and tags.
+- **Real `--format all`** — produces the study guide, structured YAML, agent Skill, offline site, and Anki deck together.
 
 ```bash
-# Existing pack → offline site + ZIP. Send the ZIP to anyone.
 sa share output/transformer-learning-pack.yaml
-
-# Generate every human-, browser-, Anki-, and agent-ready format in one run.
 sa repo . --format all
-
-# Or choose one portable integration.
 sa export output/transformer-learning-pack.yaml --format web
 sa export output/transformer-learning-pack.yaml --format anki
 ```
 
-The web export contains no CDN scripts, fonts, trackers, or runtime API calls. It is a single
-portable file, so private study material stays local unless you choose to publish it.
+</details>
 
-[Read the complete v0.4 release notes](RELEASE_NOTES_v0.4.md).
+<a id="whats-new-in-v03"></a>
 
----
+<details><summary><b>v0.3 — Long Sources, Map-Reduce, Concurrency & Disk Cache</b> (<a href="RELEASE_NOTES_v0.3.md">Release Notes</a>)</summary>
 
-## What's New in v0.3
+- **Section-aware parsing** across every source type (PDF outline, heading-split text/web, 5-min video/audio buckets, per-file repo sections).
+- **Map-reduce knowledge generation** — per-section map calls + global reduce call; `detailed_notes` assembled deterministically with zero truncation.
+- **Per-section quota allocation** — largest-remainder weighting guarantees every chapter gets quiz, flashcard, and exercise coverage.
+- **Concurrent execution + atomic disk cache** — `--concurrency / -c` (default 6), `--no-cache`, and two-tier `SKILL_ANYTHING_MODEL_FAST` / `SKILL_ANYTHING_MODEL_SMART` routing.
 
-**v0.3 makes Skill-Anything actually usable on long sources — books, multi-hour talks, large repos.**
-
-v0.1 and v0.2 silently degraded on anything past ~15K characters: the knowledge generator truncated input, quiz/flashcard generation hit hard per-call caps before reaching later chapters, and every LLM call was sequential with no caching. v0.3 introduces a **section-aware, map-reduce pipeline** with concurrency and a disk cache, so a 12-chapter book produces a study pack that actually covers every chapter.
-
-- **Section-aware parsing** across every source type (PDF uses the embedded outline; text/web split by headings; video/audio bucket transcripts into 5-min sections; repos produce one Section per file)
-- **Map-reduce knowledge generation** — per-section map calls produce local summary/concepts/notes; a single reduce call synthesizes the global summary, cheat sheet, takeaways, and learning path. `detailed_notes` is assembled deterministically with no truncation.
-- **Per-section quota allocation** for quiz/flashcards/exercises — largest-remainder weighting by section size with a guaranteed minimum per section, so **every chapter gets coverage** even on a small total budget
-- **Concurrent LLM execution + disk cache** — `ThreadPoolExecutor` map runner with rich progress bars, per-section failure isolation, and a `sha256(prompt+model+version)` cache so second runs of the same source skip every cached call
-- **Two-tier model routing** — `SKILL_ANYTHING_MODEL_FAST` for map calls, `SKILL_ANYTHING_MODEL_SMART` for reduce
-- **New CLI flags** — `--concurrency / -c` (default 6) and `--no-cache` on every source command
-
-```bash
-sa pdf book.pdf --format all --concurrency 8        # long PDF, parallel map
-sa pdf book.pdf --format all --concurrency 8        # second run: cache hits, finishes in seconds
-sa text long-notes.md --no-cache                    # bypass cache for a clean run
-```
-
-### v0.3 Case Study
-
-A 12-chapter distributed-systems primer processed end-to-end with `--concurrency 6` (`sa text dist-systems-book.md --format all`):
-
-| Output | Count |
-|:-------|:------|
-| Outline entries | 13 |
-| Key concepts | 15 |
-| Glossary terms | 62 |
-| Quiz questions | 30 |
-| Flashcards | 40 |
-| Exercises | 10 |
-| Takeaways | 10 |
-
-Chapter coverage verified by keyword matching across the generated quiz / flashcards / exercises:
+A 12-chapter distributed-systems primer processed end-to-end with `--concurrency 6` (`sa text dist-systems-book.md --format all`) produced 13 outline entries, 15 key concepts, 62 glossary terms, 30 quiz questions, 40 flashcards, and 10 exercises with **every chapter (1–12) represented**:
 
 | Chapter | Quiz | Flash | Exer |
 |:--------|-----:|------:|-----:|
@@ -153,78 +129,24 @@ Chapter coverage verified by keyword matching across the generated quiz / flashc
 | 11. Messaging semantics | 1 | 0 | 0 |
 | 12. Observability | 1 | 1 | 1 |
 
-**Every chapter (1–12) is represented**, including narrower topics like CRDTs and messaging semantics that v0.2 routinely dropped once the per-call cap was hit at chapter 2.
+</details>
 
-> If v0.2 was "any source -> study pack -> reusable skill toolchain", v0.3 is "any source, **including long ones**, with caching and concurrency built in".
+<a id="whats-new-in-v02"></a>
 
----
+<details><summary><b>v0.2 — Repo-to-Skill Toolchain (`sa repo`, `sa import-skill`, `sa lint`)</b></summary>
 
-## What's New in v0.2
-
-**v0.2 turns Skill-Anything into a lightweight repo-to-skill toolchain.**
-
-- `sa repo <path-or-github-url>` scans a local repo or public GitHub repo and builds an onboarding-ready study pack
-- `sa import-skill <dir-or-skill-md>` imports an existing `SKILL.md` package back into a reusable study pack / YAML pack
-- `sa lint <dir-or-skill-md>` validates a skill package and fails on blocking packaging or asset errors
-
-**Best for in v0.2**
-
-- turning a codebase into onboarding notes, glossary, quiz, and learning path
-- importing external `SKILL.md` packages back into your own workflow
-- checking a skill package before you share, publish, or re-export it
-
-```bash
-sa repo . --format all
-sa repo https://github.com/openai/openai-python --format study
-sa import-skill ./output/my-skill --format study
-sa lint ./output/my-skill
-```
-
-> If v0.1 was “any source -> study pack”, v0.2 is “any source -> study pack -> reusable skill toolchain”.
-
-### v0.2 Mini Demo
-
-Turn a repo into a reusable pack, re-import it, and validate it before sharing:
+- `sa repo <path-or-github-url>` scans a local or public GitHub repo and builds an onboarding-ready study pack.
+- `sa import-skill <dir-or-skill-md>` restores an existing `SKILL.md` package back into a reusable YAML/study pack.
+- `sa lint <dir-or-skill-md>` validates frontmatter, referenced files, and asset integrity before publishing.
 
 <p align="center">
-  <img src="assets/v02-demo.svg" alt="Skill-Anything v0.2 mini demo showing sa repo, sa import-skill, and sa lint in a terminal-style workflow" width="960"/>
+  <img src="assets/v02-demo.svg" alt="Skill-Anything v0.2 mini demo showing sa repo, sa import-skill, and sa lint" width="960"/>
 </p>
-
-```bash
-# 1) Generate from a repo
-sa repo https://github.com/openai/openai-python --output ./output/openai-python --format all
-
-# 2) Bring the exported skill back into your own workflow
-sa import-skill ./output/openai-python/skill --output ./output/openai-python-reimported --format study
-
-# 3) Validate the package before publishing
-sa lint ./output/openai-python/skill
-```
-
-```text
-output/openai-python/
-├── study_guide.md
-├── pack.yaml
-├── quiz.md
-├── flashcards.md
-└── skill/
-    ├── SKILL.md
-    ├── assets/
-    ├── references/
-    └── scripts/
-```
-
-This is the v0.2 advantage in one loop: generate from repos, reuse existing skills, and catch packaging problems before re-exporting.
-
-### Real Output Case
-
-`Transformer Architecture` is a good showcase because it makes both sides of Skill-Anything obvious:
-deep study-pack output for humans, and clean `SKILL.md` export for AI tools.
 
 <p align="center">
   <img src="assets/v02-case-study-guide.png" alt="Study Guide output preview for the Transformer Architecture case" width="960"/>
   <br/>
-  <sub>Case 1: a full study guide with summary, notes, glossary, cheat sheet, quiz, flashcards, exercises, and learning path.</sub>
+  <sub>Case 1: full 12-section study guide for Transformer Architecture.</sub>
 </p>
 
 <p align="center">
@@ -232,6 +154,10 @@ deep study-pack output for humans, and clean `SKILL.md` export for AI tools.
   <br/>
   <sub>Case 2: the same pack exported as a reusable SKILL.md directory with references, assets, and scripts.</sub>
 </p>
+
+</details>
+
+---
 
 ## Why Skill-Anything?
 
@@ -280,9 +206,11 @@ If you remember only one sentence, remember this:
 </p>
 
 <p align="center">
-  <b><a href="https://syuan03.github.io/Skill-Anything/assets/demo.html">▶ Open Interactive Demo (GitHub Pages)</a></b>
+  <b><a href="https://syuan03.github.io/Skill-Anything/assets/live-demo/index.html">▶ Try the Live Interactive Study Pack (Real WebExporter Output)</a></b>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <b><a href="https://syuan03.github.io/Skill-Anything/assets/demo.html">▶ Open CLI Pipeline Walkthrough</a></b>
   <br/>
-  <sub>Full interactive demo with generation pipeline animation, quiz session, and output explorer.</sub>
+  <sub>Click through a real citation-verified Transformer Architecture study pack with auto-graded quiz, flip cards, Markdown tables, code blocks, search, and dark mode — zero external dependencies.</sub>
 </p>
 
 The demo showcases:
@@ -583,10 +511,10 @@ The generated `SKILL.md` follows the standard format with YAML frontmatter (`nam
 
 ### Use Skill-Anything Itself as an Agent Skill (Claude Code / Codex / Cursor / Agensi)
 
-Skill-Anything also ships as a ready-to-install **Agent Skill** at [`skills/skill-anything/`](skills/skill-anything/SKILL.md), so users can run the entire study-pack workflow **straight from their AI agent without configuring personal API keys**:
+Skill-Anything ships as a ready-to-install **Agent Skill (`v1.1.0`)** at [`skills/skill-anything/`](skills/skill-anything/SKILL.md), so users can run the entire citation-verified study-pack workflow **straight from their AI agent without configuring personal API keys**:
 
-- **Zero-key core workflow**: The host agent executes the section-aware map-reduce synthesis, using bundled local scripts for source extraction (`scripts/extract_source.py`), SM-2 spaced-repetition review & quiz grading (`scripts/study_session.py`), and validation (`scripts/validate_pack.py`).
-- **Agensi hosted tools integration** (optional): When connected to [Agensi](https://www.agensi.io/) MCP, the skill dynamically discovers (`find_tools`) and invokes **Perplexity** & **Exa** (live topic research with citations), **Flux** (visual concept maps), and **ElevenLabs** (lecture audio transcription + spoken study briefings) — with transparent per-call user approval and zero external API accounts.
+- **Zero-key core workflow**: The host agent executes section-aware map-reduce synthesis using bundled zero-dependency Python scripts for source extraction (`scripts/extract_source.py`), strict verbatim-quote grounding verification (`scripts/validate_pack.py --strict`), multi-format rendering into `.md`, interactive single-file HTML site, Anki `.tsv`, and child `SKILL.md` (`scripts/render_outputs.py`), and SM-2 spaced repetition + quiz grading (`scripts/study_session.py`).
+- **Agensi hosted tools integration** (optional): When published on [Agensi](https://www.agensi.io/), users can attach hosted tools (**Perplexity**, **Exa**, **Flux**, **ElevenLabs**) directly from Agensi's tool catalog for live topic research, visual concept maps, lecture transcription, and narrated study briefings — with transparent per-call user approval and zero external API accounts.
 
 ```bash
 # Install locally into Claude Code / Cursor / Codex
@@ -761,8 +689,9 @@ $ sa quiz output/transformer.yaml --difficulty hard --count 10
 | `--no-shuffle` | — | `quiz`, `review` | Keep original order instead of randomizing |
 | `--json` | `-j` | `info`, `audit` | Output as JSON |
 | `--strict` | — | `audit` | Fail if any learning item lacks source evidence |
-| `--concurrency` | `-c` | `pdf`, `video`, `web`, `text`, `audio`, `repo`, `auto` | (v0.3) Parallel LLM calls for per-section map (default 6) |
-| `--no-cache` | — | `pdf`, `video`, `web`, `text`, `audio`, `repo`, `auto` | (v0.3) Bypass the on-disk LLM call cache |
+| `--lang` | `-l` | `pdf`, `video`, `web`, `text`, `audio`, `repo`, `auto` | Output language (e.g. `auto`, `en`, `zh`, `ja`, `es`). Keeps verbatim source quotes in the original language |
+| `--concurrency` | `-c` | `pdf`, `video`, `web`, `text`, `audio`, `repo`, `auto` | Parallel LLM calls for per-section map (default 6) |
+| `--no-cache` | — | `pdf`, `video`, `web`, `text`, `audio`, `repo`, `auto` | Bypass the on-disk LLM call cache |
 | `--no-zip` | — | `share` | Skip the ready-to-send ZIP (included by default) |
 
 ---
@@ -831,6 +760,7 @@ All configuration is done through environment variables (set in `.env` or your s
 | `SKILL_ANYTHING_MODEL_FAST` | (v0.3) Fast/cheap tier for per-section map calls. Falls back to `SKILL_ANYTHING_MODEL` | — |
 | `SKILL_ANYTHING_MODEL_SMART` | (v0.3) Stronger tier for global reduce call. Falls back to `SKILL_ANYTHING_MODEL` | — |
 | `SKILL_ANYTHING_CONCURRENCY` | Concurrent per-section LLM calls | `6` |
+| `SKILL_ANYTHING_LANG` | Default output language (`auto`, `en`, `zh`, `ja`, `es`, ...) | `auto` |
 | `SKILL_ANYTHING_IMAGE_API_BASE` | Image generation base URL. Falls back to `SKILL_ANYTHING_API_BASE` | — |
 | `SKILL_ANYTHING_IMAGE_MODEL` | Image model name | `dall-e-3` |
 | `SKILL_ANYTHING_PROXY` | HTTP proxy for API requests. Falls back to `HTTPS_PROXY` / `HTTP_PROXY` | — |
@@ -860,8 +790,11 @@ Skill-Anything/
 │   ├── __init__.py
 │   ├── cli.py                  # Typer CLI entry point (sa / skill-anything)
 │   ├── engine.py               # Core orchestration: Parser → Generators → SkillPack
+│   ├── grounding.py            # Verbatim quote verification, ordered prompt windows, CJK splitting
+│   ├── validation.py           # Deterministic pack audit (sa audit --strict)
+│   ├── linting.py              # Agent Skills / Agensi compliance linter (sa lint)
 │   ├── llm.py                  # OpenAI-compatible API client (chat + image)
-│   ├── models.py               # Data models: KnowledgeChunk, SkillPack, QuizQuestion, ...
+│   ├── models.py               # Data models: KnowledgeChunk, SkillPack, SourceCitation, ...
 │   ├── parsers/
 │   │   ├── base.py             # Abstract base parser
 │   │   ├── pdf_parser.py       # PDF extraction (pdfplumber / pymupdf / pypdf)
@@ -886,7 +819,7 @@ Skill-Anything/
 │   └── skill-anything/         # Skill-Anything packaged as an Agent Skill (Agensi / Claude / Codex / Cursor)
 │       ├── SKILL.md
 │       ├── references/         # Schema, Agensi tools guide, output templates
-│       └── scripts/            # extract_source.py, study_session.py (SM-2), validate_pack.py
+│       └── scripts/            # extract_source.py, validate_pack.py, render_outputs.py, study_session.py (SM-2)
 ├── tests/
 │   ├── conftest.py
 │   └── test_*.py
