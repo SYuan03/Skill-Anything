@@ -366,11 +366,42 @@ class Engine:
             len(sections), len(chunks), source_ref,
         )
 
+        from skill_anything import llm as llm_module
+
+        llm_module.reset_usage()
         budgets = self._adaptive_generation_budgets(sections)
         knowledge = knowledge_gen.generate(sections)
         quiz_questions = quiz_gen.generate(sections, total=budgets["quiz"])
         flashcards = flashcard_gen.generate(sections, total=budgets["flashcards"])
         exercises = practice_gen.generate(sections, total=budgets["exercises"])
+        usage = llm_module.get_usage()
+
+        metadata: dict[str, object] = {
+            "total_sections": len(sections),
+            "total_chunks": len(chunks),
+            "total_questions": len(quiz_questions),
+            "total_flashcards": len(flashcards),
+            "total_exercises": len(exercises),
+            "total_glossary": len(knowledge.glossary),
+            "language": self.language,
+            "generation_budget": budgets,
+            "grounding": {
+                "knowledge_evidence": len(knowledge.citations),
+                "interactive_items": len(quiz_questions) + len(flashcards) + len(exercises),
+                "cited_interactive_items": sum(
+                    item.citation is not None
+                    for item in [*quiz_questions, *flashcards, *exercises]
+                ),
+            },
+            "generation": {
+                "knowledge": knowledge_gen.diagnostics,
+                "quiz": quiz_gen.diagnostics,
+                "flashcards": flashcard_gen.diagnostics,
+                "exercises": practice_gen.diagnostics,
+            },
+        }
+        if usage.get("calls", 0) > 0:
+            metadata["usage"] = usage
 
         return SkillPack(
             title=title,
@@ -389,30 +420,7 @@ class Engine:
             flashcards=flashcards,
             practice_exercises=exercises,
             chunks=chunks,
-            metadata={
-                "total_sections": len(sections),
-                "total_chunks": len(chunks),
-                "total_questions": len(quiz_questions),
-                "total_flashcards": len(flashcards),
-                "total_exercises": len(exercises),
-                "total_glossary": len(knowledge.glossary),
-                "language": self.language,
-                "generation_budget": budgets,
-                "grounding": {
-                    "knowledge_evidence": len(knowledge.citations),
-                    "interactive_items": len(quiz_questions) + len(flashcards) + len(exercises),
-                    "cited_interactive_items": sum(
-                        item.citation is not None
-                        for item in [*quiz_questions, *flashcards, *exercises]
-                    ),
-                },
-                "generation": {
-                    "knowledge": knowledge_gen.diagnostics,
-                    "quiz": quiz_gen.diagnostics,
-                    "flashcards": flashcard_gen.diagnostics,
-                    "exercises": practice_gen.diagnostics,
-                },
-            },
+            metadata=metadata,
         )
 
     @staticmethod
@@ -467,9 +475,15 @@ class Engine:
 
         lines = [f"# {pack.title}", "", f"> {source_label}: `{pack.source_ref}`", "", "---", ""]
 
+        mermaid_map = (
+            ""
+            if concept_map
+            else VisualGenerator.generate_mermaid(pack.title, pack.key_concepts, pack.glossary)
+        )
+
         lines.append("## Table of Contents\n")
         toc_items = ["[Overview](#overview)"]
-        if concept_map:
+        if concept_map or mermaid_map:
             toc_items.append("[Concept Map](#concept-map)")
         if pack.timeline:
             toc_items.append("[Outline](#outline)")
@@ -499,6 +513,8 @@ class Engine:
 
         if concept_map:
             lines.extend(["## Concept Map", "", f"![Concept Map]({concept_map})", "", "---", ""])
+        elif mermaid_map:
+            lines.extend(["## Concept Map", "", mermaid_map, "", "---", ""])
 
         def _esc(val: str) -> str:
             return val.replace("|", "\\|").replace("\n", " ").strip()

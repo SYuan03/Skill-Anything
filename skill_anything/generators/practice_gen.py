@@ -8,9 +8,7 @@ max_tokens. v0.3 generates 1-2 exercises per section concurrently.
 
 from __future__ import annotations
 
-import json
 import logging
-import re
 from pathlib import Path
 
 from skill_anything.generators._budget import allocate_quota
@@ -21,6 +19,7 @@ from skill_anything.generators._concurrent import (
     map_llm,
     resolve_fast_model,
 )
+from skill_anything.generators._json_utils import parse_llm_json_list
 from skill_anything.grounding import (
     citation_for_chunk,
     citation_from_evidence,
@@ -35,9 +34,9 @@ log = logging.getLogger(__name__)
 PRACTICE_PROMPT_VERSION = "v0.4.1-evidence"
 
 _EXERCISE_PROMPT = """\
-You are an expert course designer. Create {count} hands-on exercises based on the section below \
-(titled "{section_title}"). These are NOT quiz questions — they are tasks that ask the learner \
-to actively apply, build, or analyse something.
+You are an expert course designer. Create hands-on exercises based on the \
+supplied section. These are NOT quiz questions — they are tasks that ask the \
+learner to actively apply, build, or analyse something.
 
 Ground every exercise and reference solution in the supplied section. A task
 may ask the learner to apply an idea, but it must not assume tools, facts, or
@@ -58,22 +57,26 @@ constraints absent from the source.
 - Include one short verbatim quote from the section in "evidence". Copy it
   exactly; the exercise will be rejected if it is absent from the source.
 
+Output ONLY a valid JSON object matching this schema:
+
+{{
+  "exercises": [
+    {{
+      "title": "Exercise title",
+      "description": "Detailed task description",
+      "type": "analysis|design|implementation|critique|research",
+      "difficulty": "easy|medium|hard",
+      "hints": ["Hint 1: ...", "Hint 2: ..."],
+      "solution": "Reference solution or key points",
+      "evidence": "An exact supporting quote copied from the section"
+    }}
+  ]
+}}
+
+Requested count: {count}
+Section titled "{section_title}"
 Section content:
 {content}
-
-Output ONLY a valid JSON array:
-
-[
-  {{
-    "title": "Exercise title",
-    "description": "Detailed task description",
-    "type": "analysis|design|implementation|critique|research",
-    "difficulty": "easy|medium|hard",
-    "hints": ["Hint 1: ...", "Hint 2: ..."],
-    "solution": "Reference solution or key points",
-    "evidence": "An exact supporting quote copied from the section"
-  }}
-]
 """
 
 
@@ -160,10 +163,16 @@ class PracticeGenerator:
                 temperature=0.4,
                 max_tokens=2560,
                 model=fast_model,
+                json_mode=True,
             )
             if raw is None:
                 return None
-            return self._parse_response_raw(raw)
+            parsed = parse_llm_json_list(
+                raw,
+                wrapper_keys=("exercises", "practice_exercises", "items"),
+                required_key="title",
+            )
+            return parsed if parsed else None
 
         results = map_llm(
             targets,
@@ -217,21 +226,11 @@ class PracticeGenerator:
 
     @staticmethod
     def _parse_response_raw(raw: str) -> list[dict]:
-        raw = raw.strip()
-        if raw.startswith("```"):
-            raw = re.sub(r"^```\w*\n?", "", raw)
-            raw = re.sub(r"\n?```$", "", raw)
-        try:
-            data = json.loads(raw)
-        except json.JSONDecodeError:
-            match = re.search(r"\[.*\]", raw, re.DOTALL)
-            if not match:
-                return []
-            try:
-                data = json.loads(match.group())
-            except json.JSONDecodeError:
-                return []
-        return data if isinstance(data, list) else []
+        parsed = parse_llm_json_list(
+            raw,
+            wrapper_keys=("exercises", "practice_exercises", "items"),
+        )
+        return parsed if parsed is not None else []
 
     @staticmethod
     def _item_to_exercise(item: dict) -> PracticeExercise | None:

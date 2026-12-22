@@ -25,9 +25,59 @@ def split_sentences(text: str, *, min_chars: int = 8) -> list[str]:
     return cleaned
 
 
+_TYPOGRAPHY_TRANS = str.maketrans(
+    {
+        "\u201c": '"',
+        "\u201d": '"',
+        "\u201e": '"',
+        "\u201f": '"',
+        "\u2018": "'",
+        "\u2019": "'",
+        "\u201a": "'",
+        "\u201b": "'",
+        "\u2013": "-",
+        "\u2014": "-",
+        "\u2212": "-",
+        "\u00a0": " ",
+        "\u3000": " ",
+        "\u00ad": "",
+    }
+)
+_INLINE_MD_RE = re.compile(r"(\*\*|__|`|\*)")
+
+
 def normalize_evidence(value: str) -> str:
     """Collapse formatting-only whitespace for quote verification."""
     return " ".join(str(value).split()).strip()
+
+
+def _clean_quote_edges(value: str) -> str:
+    """Strip outer wrapping quotes or ellipsis markers added by LLMs."""
+    text = normalize_evidence(value)
+    for left, right in (('"', '"'), ("“", "”"), ("'", "'"), ("‘", "’"), ("「", "」"), ("『", "』")):
+        if len(text) >= 2 and text.startswith(left) and text.endswith(right):
+            text = text[len(left) : -len(right)].strip()
+    text = re.sub(r"^(?:\.{3}|…)\s*", "", text)
+    text = re.sub(r"\s*(?:\.{3}|…)$", "", text)
+    return normalize_evidence(text)
+
+
+def _canonical_match_text(value: str, *, strip_markdown: bool = False) -> str:
+    """Normalize punctuation typography (never semantics) for exact quote lookup."""
+    text = normalize_evidence(value).translate(_TYPOGRAPHY_TRANS)
+    if strip_markdown:
+        text = _INLINE_MD_RE.sub("", text)
+    return normalize_evidence(text).casefold()
+
+
+def _quote_in_text(quote: str, source: str) -> bool:
+    q_norm = _canonical_match_text(quote)
+    if not q_norm:
+        return False
+    if q_norm in _canonical_match_text(source):
+        return True
+    q_plain = _canonical_match_text(quote, strip_markdown=True)
+    return bool(q_plain) and q_plain in _canonical_match_text(source, strip_markdown=True)
 
 
 def citation_from_evidence(
@@ -40,15 +90,15 @@ def citation_from_evidence(
     """Return a verified citation, or ``None`` when the quote is not in source."""
     if not isinstance(evidence, str):
         return None
-    quote = normalize_evidence(evidence)
+    quote = _clean_quote_edges(evidence)
     if len(quote) < min_chars or len(quote) > max_chars:
         return None
-    if quote.casefold() not in normalize_evidence(section.content).casefold():
+    if not _quote_in_text(quote, section.content):
         return None
 
     matched_chunk: KnowledgeChunk | None = None
     for chunk in section.chunks:
-        if quote.casefold() in normalize_evidence(chunk.content).casefold():
+        if _quote_in_text(quote, chunk.content):
             matched_chunk = chunk
             break
     if matched_chunk is None and section.chunks:

@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import json
 import logging
-import re
 from pathlib import Path
 
 from skill_anything.generators._budget import allocate_quota
@@ -15,6 +13,7 @@ from skill_anything.generators._concurrent import (
     map_llm,
     resolve_fast_model,
 )
+from skill_anything.generators._json_utils import parse_llm_json_list
 from skill_anything.grounding import (
     citation_for_chunk,
     citation_from_evidence,
@@ -29,8 +28,8 @@ log = logging.getLogger(__name__)
 FLASHCARD_PROMPT_VERSION = "v0.4.1-evidence"
 
 _FLASHCARD_PROMPT = """\
-You are an expert in spaced-repetition learning design. Create {count} \
-high-quality flashcards from the section below (titled "{section_title}").
+You are an expert in spaced-repetition learning design. Create high-quality \
+flashcards from the supplied section.
 
 Use only facts stated in the section. Do not introduce external examples,
 requirements, or recommendations. Avoid near-duplicate cards when source
@@ -46,19 +45,23 @@ material is limited.
 7. Include a short verbatim "evidence" quote copied from the section. The card
    will be rejected if that quote cannot be found in the supplied text.
 
+Output ONLY a valid JSON object matching this schema:
+
+{{
+  "flashcards": [
+    {{
+      "front": "What is ...?",
+      "back": "...",
+      "tags": ["concept", "definition"],
+      "evidence": "An exact supporting quote copied from the section"
+    }}
+  ]
+}}
+
+Requested count: {count}
+Section titled "{section_title}"
 Section content:
 {content}
-
-Output ONLY a valid JSON array:
-
-[
-  {{
-    "front": "What is ...?",
-    "back": "...",
-    "tags": ["concept", "definition"],
-    "evidence": "An exact supporting quote copied from the section"
-  }}
-]
 """
 
 
@@ -145,10 +148,16 @@ class FlashcardGenerator:
                 temperature=0.3,
                 max_tokens=2048,
                 model=fast_model,
+                json_mode=True,
             )
             if raw is None:
                 return None
-            return self._parse_response_raw(raw)
+            parsed = parse_llm_json_list(
+                raw,
+                wrapper_keys=("flashcards", "cards", "items"),
+                required_key="front",
+            )
+            return parsed if parsed else None
 
         results = map_llm(
             targets,
@@ -222,21 +231,11 @@ class FlashcardGenerator:
 
     @staticmethod
     def _parse_response_raw(raw: str) -> list[dict]:
-        raw = raw.strip()
-        if raw.startswith("```"):
-            raw = re.sub(r"^```\w*\n?", "", raw)
-            raw = re.sub(r"\n?```$", "", raw)
-        try:
-            data = json.loads(raw)
-        except json.JSONDecodeError:
-            match = re.search(r"\[.*\]", raw, re.DOTALL)
-            if not match:
-                return []
-            try:
-                data = json.loads(match.group())
-            except json.JSONDecodeError:
-                return []
-        return data if isinstance(data, list) else []
+        parsed = parse_llm_json_list(
+            raw,
+            wrapper_keys=("flashcards", "cards", "items"),
+        )
+        return parsed if parsed is not None else []
 
     # Back-compat for tests
     @staticmethod

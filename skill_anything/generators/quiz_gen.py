@@ -8,7 +8,6 @@ minimum, then fans out concurrent LLM calls with disk-cached results.
 
 from __future__ import annotations
 
-import json
 import logging
 import re
 from pathlib import Path
@@ -21,6 +20,7 @@ from skill_anything.generators._concurrent import (
     map_llm,
     resolve_fast_model,
 )
+from skill_anything.generators._json_utils import parse_llm_json_list
 from skill_anything.grounding import (
     citation_for_chunk,
     citation_from_evidence,
@@ -36,8 +36,7 @@ QUIZ_PROMPT_VERSION = "v0.4.1-evidence"
 
 _QUIZ_PROMPT = """\
 You are an expert assessment designer creating questions that test deep \
-understanding, not just surface recall. Generate {count} high-quality questions \
-from the section below (titled "{section_title}").
+understanding, not just surface recall.
 
 Every question and answer must be supported by the section text alone. Do not
 invent facts, tools, scenarios, constraints, or recommended behavior. If the
@@ -58,26 +57,31 @@ or approaches.
 **Quality requirements:**
 - Difficulty distribution: 20% easy, 50% medium, 30% hard
 - Every question must have a thorough explanation (explain *why*, not just restate)
-- Only multiple_choice and scenario types need the "options" field
+- Only multiple_choice and scenario types need the "options" field; their "answer"
+  MUST exactly match one of the 4 options (e.g. "B. ...")
 - Include one short verbatim quote from the section in "evidence". Copy it
   exactly; the item will be rejected if the quote cannot be found in the source.
 
+Output ONLY a valid JSON object matching this schema:
+
+{{
+  "questions": [
+    {{
+      "question": "...",
+      "type": "multiple_choice|true_false|fill_blank|short_answer|scenario|comparison",
+      "options": ["A. ...", "B. ...", "C. ...", "D. ..."],
+      "answer": "...",
+      "explanation": "...",
+      "difficulty": "easy|medium|hard",
+      "evidence": "An exact supporting quote copied from the section"
+    }}
+  ]
+}}
+
+Requested count: {count}
+Section titled "{section_title}"
 Section content:
 {content}
-
-Output ONLY a valid JSON array:
-
-[
-  {{
-    "question": "...",
-    "type": "multiple_choice|true_false|fill_blank|short_answer|scenario|comparison",
-    "options": ["A. ...", "B. ...", "C. ...", "D. ..."],
-    "answer": "...",
-    "explanation": "...",
-    "difficulty": "easy|medium|hard",
-    "evidence": "An exact supporting quote copied from the section"
-  }}
-]
 """
 
 
@@ -168,10 +172,16 @@ class QuizGenerator:
                 temperature=0.4,
                 max_tokens=3072,
                 model=fast_model,
+                json_mode=True,
             )
             if raw is None:
                 return None
-            return self._parse_response_raw(raw)
+            parsed = parse_llm_json_list(
+                raw,
+                wrapper_keys=("questions", "quiz_questions", "items"),
+                required_key="question",
+            )
+            return parsed if parsed else None
 
         results = map_llm(
             targets,
@@ -228,23 +238,38 @@ class QuizGenerator:
 
     @staticmethod
     def _parse_response_raw(raw: str) -> list[dict]:
-        raw = raw.strip()
-        if raw.startswith("```"):
-            raw = re.sub(r"^```\w*\n?", "", raw)
-            raw = re.sub(r"\n?```$", "", raw)
-        try:
-            data = json.loads(raw)
-        except json.JSONDecodeError:
-            match = re.search(r"\[.*\]", raw, re.DOTALL)
-            if not match:
-                return []
-            try:
-                data = json.loads(match.group())
-            except json.JSONDecodeError:
-                return []
-        if not isinstance(data, list):
-            return []
-        return [item for item in data if isinstance(item, dict) and "question" in item]
+        parsed = parse_llm_json_list(
+            raw,
+            wrapper_keys=("questions", "quiz_questions", "items"),
+            required_key="question",
+        )
+        return parsed if parsed is not None else []
+
+    @staticmethod
+    def _match_option(answer: str, options: list[str]) -> str | None:
+        """Return the canonical option text matching ``answer``, or ``None``."""
+        norm_ans = " ".join(answer.split()).strip()
+        if not norm_ans:
+            return None
+        ans_cf = norm_ans.casefold()
+        for opt in options:
+            if " ".join(opt.split()).strip().casefold() == ans_cf:
+                return opt
+        # Match bare option letter ("B", "B.", "B)", "Option B")
+        m = re.match(r"^(?:option\s+)?([a-d])(?:[.)]|\s*$)", ans_cf)
+        if m:
+            letter = m.group(1)
+            for opt in options:
+                opt_cf = opt.strip().casefold()
+                if opt_cf.startswith((f"{letter}.", f"{letter})")) or opt_cf == letter:
+                    return opt
+        # Match option body without leading "A. " / "A) "
+        ans_body = re.sub(r"^[a-d][.)]\s*", "", ans_cf)
+        for opt in options:
+            opt_body = re.sub(r"^[a-d][.)]\s*", "", " ".join(opt.split()).strip().casefold())
+            if ans_body and opt_body == ans_body:
+                return opt
+        return None
 
     @staticmethod
     def _item_to_question(item: dict) -> QuizQuestion | None:
@@ -267,10 +292,21 @@ class QuizGenerator:
             if isinstance(raw_options, list)
             else []
         )
+        answer = str(item.get("answer", "")).strip()
+        if question_type in {QuestionType.MULTIPLE_CHOICE, QuestionType.SCENARIO} and options:
+            matched = QuizGenerator._match_option(answer, options)
+            if matched is not None:
+                answer = matched
+        elif question_type == QuestionType.TRUE_FALSE:
+            low = answer.casefold()
+            if low in {"true", "t", "yes", "正确", "对"}:
+                answer = "True"
+            elif low in {"false", "f", "no", "错误", "错"}:
+                answer = "False"
         return QuizQuestion(
             question=question.strip(),
             options=options,
-            answer=str(item.get("answer", "")).strip(),
+            answer=answer,
             explanation=str(item.get("explanation", "")).strip(),
             difficulty=difficulty,
             question_type=question_type,
@@ -286,6 +322,8 @@ class QuizGenerator:
         }:
             options = question.options
             if len(options) != 4 or len({option.casefold() for option in options}) != 4:
+                return False
+            if QuizGenerator._match_option(question.answer, options) is None:
                 return False
         if question.question_type == QuestionType.TRUE_FALSE:
             return question.answer.strip().casefold() in {"true", "false"}

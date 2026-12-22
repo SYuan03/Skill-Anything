@@ -761,3 +761,236 @@ def test_live_demo_and_svg_assets_are_valid():
     # Every SVG asset must parse as valid XML so browsers never silently fail to load them.
     for svg_path in sorted((REPO_ROOT / "assets").glob("*.svg")):
         ET.parse(svg_path)
+
+
+# ----------------------------------------------------------------------
+# DeepSeek API, reasoning models, JSON repair, typography grounding, Mermaid & sa doctor
+# ----------------------------------------------------------------------
+
+
+def test_deepseek_zero_config_provider_resolution_and_reasoning_detection(monkeypatch):
+    from skill_anything import llm as llm_module
+    from skill_anything.generators._concurrent import resolve_fast_model, resolve_smart_model
+
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-deepseek-test")
+    cfg = llm_module.resolve_config()
+    assert cfg["available"] is True
+    assert cfg["provider"] == "deepseek"
+    assert cfg["key_source"] == "DEEPSEEK_API_KEY"
+    assert cfg["api_base"] == "https://api.deepseek.com/v1"
+    assert cfg["model"] == "deepseek-chat"
+    assert cfg["image_available"] is False
+    assert resolve_fast_model() == "deepseek-chat"
+    assert resolve_smart_model() == "deepseek-chat"
+
+    # Two-tier DeepSeek combo: deepseek-chat (map) + deepseek-reasoner (reduce)
+    monkeypatch.setenv("SKILL_ANYTHING_MODEL_FAST", "deepseek-chat")
+    monkeypatch.setenv("SKILL_ANYTHING_MODEL_SMART", "deepseek-reasoner")
+    assert resolve_fast_model() == "deepseek-chat"
+    assert resolve_smart_model() == "deepseek-reasoner"
+
+    assert llm_module.is_reasoning_model("deepseek-reasoner") is True
+    assert llm_module.is_reasoning_model("deepseek/deepseek-r1") is True
+    assert llm_module.is_reasoning_model("qwq-32b") is True
+    assert llm_module.is_reasoning_model("deepseek-chat") is False
+    assert llm_module._allows_custom_temperature("deepseek-reasoner") is False
+    assert llm_module._allows_custom_temperature("deepseek-chat") is True
+
+
+def test_deepseek_json_mode_fallback_thinking_strip_and_usage_tracking(monkeypatch):
+    from skill_anything import llm as llm_module
+
+    calls: list[dict] = []
+
+    class FakeHttpError(Exception):
+        def __init__(self, status_code: int, message: str) -> None:
+            super().__init__(message)
+            self.status_code = status_code
+
+    class FakeResponse:
+        def __init__(self, payload: dict, status_code: int = 200) -> None:
+            self._payload = payload
+            self.status_code = status_code
+
+        def raise_for_status(self) -> None:
+            if self.status_code >= 400:
+                raise FakeHttpError(self.status_code, "response_format json_object unsupported")
+
+        def json(self) -> dict:
+            return self._payload
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return None
+
+        def post(self, url: str, **kwargs):
+            body = dict(kwargs["json"])
+            calls.append(body)
+            # First call on custom gateway rejects response_format -> triggers retry
+            if body["model"] == "custom-no-json" and "response_format" in body:
+                return FakeResponse({}, status_code=400)
+            if body["model"] == "deepseek-reasoner":
+                return FakeResponse(
+                    {
+                        "choices": [
+                            {
+                                "message": {
+                                    "content": "<think>Let me analyze step by step.</think>\n{\"summary\": \"Clean result\"}"
+                                }
+                            }
+                        ],
+                        "usage": {
+                            "prompt_tokens": 300,
+                            "completion_tokens": 120,
+                            "prompt_cache_hit_tokens": 200,
+                        },
+                    }
+                )
+            return FakeResponse(
+                {
+                    "choices": [{"message": {"content": '{"questions": []}'}}],
+                    "usage": {
+                        "prompt_tokens": 500,
+                        "completion_tokens": 80,
+                        "prompt_cache_hit_tokens": 400,
+                    },
+                }
+            )
+
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-ds-test")
+    monkeypatch.setattr("skill_anything.llm._get_client", lambda: (None, "deepseek-chat"))
+    monkeypatch.setattr("httpx.Client", FakeClient)
+
+    # 1. deepseek-chat uses response_format=json_object & tracks DeepSeek cache hits
+    r1 = llm_module.chat([{"role": "user", "content": "Return JSON"}], model="deepseek-chat", json_mode=True)
+    assert r1 == '{"questions": []}'
+    assert calls[-1]["response_format"] == {"type": "json_object"}
+    assert "temperature" in calls[-1]
+
+    # 2. deepseek-reasoner omits temperature & response_format, expands max_tokens, strips <think>
+    r2 = llm_module.chat(
+        [{"role": "user", "content": "Return JSON"}],
+        model="deepseek-reasoner",
+        max_tokens=2048,
+        json_mode=True,
+    )
+    assert r2 == '{"summary": "Clean result"}'
+    assert "temperature" not in calls[-1]
+    assert "response_format" not in calls[-1]
+    assert calls[-1]["max_tokens"] >= 8192
+
+    # 3. Unsupported gateway auto-falls back from json_object on HTTP 400 and caches capability
+    r3 = llm_module.chat([{"role": "user", "content": "Return JSON"}], model="custom-no-json", json_mode=True)
+    assert r3 == '{"questions": []}'
+    assert "response_format" in calls[-2]
+    assert "response_format" not in calls[-1]
+
+    usage = llm_module.get_usage()
+    assert usage["calls"] == 3
+    assert usage["prompt_tokens"] == 1300
+    assert usage["cached_tokens"] == 1000
+
+
+def test_resilient_json_utils_and_typography_grounding_and_quiz_normalization():
+    from skill_anything.generators._json_utils import parse_llm_json_list, parse_llm_json_object
+    from skill_anything.generators.quiz_gen import QuizGenerator
+    from skill_anything.grounding import citation_from_evidence
+
+    # LaTeX backslashes + <think> + trailing comma + JSON-object wrapper
+    raw_obj = """<think>Checking formula...</think>
+```json
+{
+  "summary": "Scaled by \\sqrt{d_k} and \\frac{1}{2}",
+  "notes": "Formula: \\alpha + \\beta",
+}
+```"""
+    parsed_obj = parse_llm_json_object(raw_obj)
+    assert parsed_obj is not None
+    assert "sqrt" in parsed_obj["summary"]
+
+    raw_wrapped_quiz = """```json
+{
+  "questions": [
+    {
+      "question": "What scales dot-product attention?",
+      "type": "multiple_choice",
+      "options": ["A. d_k", "B. \\sqrt{d_k}", "C. d_model", "D. N"],
+      "answer": "Option B",
+      "explanation": "Prevents softmax saturation.",
+      "difficulty": "easy",
+      "evidence": "scale by sqrt(d_k)"
+    },
+  ]
+}
+```"""
+    items = parse_llm_json_list(raw_wrapped_quiz, wrapper_keys=("questions",), required_key="question")
+    assert items is not None and len(items) == 1
+    q = QuizGenerator._item_to_question(items[0])
+    assert q is not None
+    assert q.answer.startswith("B.")
+    assert QuizGenerator._is_well_formed(q) is True
+
+    # Malformed answer not matching any option is rejected
+    bad_q = QuizGenerator._item_to_question(
+        {
+            "question": "Pick one?",
+            "type": "multiple_choice",
+            "options": ["A. One", "B. Two", "C. Three", "D. Four"],
+            "answer": "Something unrelated",
+            "explanation": "Reason.",
+            "difficulty": "easy",
+        }
+    )
+    assert bad_q is not None and QuizGenerator._is_well_formed(bad_q) is False
+
+    # Unparseable garbage returns None (not []) so map_llm retries instead of caching []
+    assert parse_llm_json_list("Sorry, I cannot comply.", wrapper_keys=("questions",)) is None
+
+    # Typography-aware exact grounding matches PDF curly quotes/em-dash & Markdown bold
+    sec = Section(
+        id="sec-typo",
+        title="PDF Section",
+        chunks=[
+            KnowledgeChunk(
+                content="The **Transformer**—using “self-attention”—achieves `O(1)` sequential ops.",
+                section="PDF Section",
+                chunk_index=0,
+            )
+        ],
+    )
+    cit = citation_from_evidence(sec, '"The Transformer-using "self-attention"-achieves O(1) sequential ops..."')
+    assert cit is not None
+    assert citation_from_evidence(sec, "Completely fabricated sentence not in source") is None
+
+
+def test_mermaid_fallback_and_sa_doctor_for_deepseek(monkeypatch, sample_pack: SkillPack, tmp_path: Path):
+    from skill_anything.engine import Engine
+
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-deepseek-doctor")
+    monkeypatch.setenv("SKILL_ANYTHING_MODEL_FAST", "deepseek-chat")
+    monkeypatch.setenv("SKILL_ANYTHING_MODEL_SMART", "deepseek-reasoner")
+
+    # Study guide automatically gets a Mermaid Concept Map when using text-only DeepSeek API
+    Engine().write(sample_pack, tmp_path, format="study")
+    md_text = (tmp_path / "machine-learning-basics.md").read_text(encoding="utf-8")
+    assert "## Concept Map" in md_text
+    assert "```mermaid" in md_text
+    assert "flowchart TD" in md_text
+
+    # sa doctor --json reports DeepSeek provider, models, reasoning & mermaid fallback cleanly
+    runner = CliRunner()
+    res = runner.invoke(app, ["doctor", "--json"])
+    assert res.exit_code == 0, res.output
+    diag = json.loads(res.output)
+    assert diag["provider"] == "deepseek"
+    assert diag["fast_model"] == "deepseek-chat"
+    assert diag["fast_is_reasoning"] is False
+    assert diag["smart_model"] == "deepseek-reasoner"
+    assert diag["smart_is_reasoning"] is True
+    assert diag["concept_map_mode"] == "mermaid-auto"

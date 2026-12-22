@@ -110,6 +110,17 @@ def _show_result(pack: SkillPack, output_dir: Path, *, format: str = "study") ->
         cited = grounding.get("cited_interactive_items", 0)
         total = grounding.get("interactive_items", 0)
         table.add_row("Source Evidence", f"{cited}/{total}", "Verified citations on learning items")
+    usage = pack.metadata.get("usage", {})
+    if isinstance(usage, dict) and usage.get("calls", 0) > 0:
+        prompt_t = int(usage.get("prompt_tokens", 0))
+        comp_t = int(usage.get("completion_tokens", 0))
+        cached_t = int(usage.get("cached_tokens", 0))
+        cache_note = f", {cached_t:,} cached" if cached_t else ""
+        table.add_row(
+            "LLM Usage",
+            f"{usage['calls']} calls",
+            f"{prompt_t:,} in / {comp_t:,} out tokens{cache_note}",
+        )
     console.print(table)
 
     generation = pack.metadata.get("generation", {})
@@ -821,6 +832,106 @@ def info(
             console.print(f"  [bold]{key}:[/bold] {value}")
 
     console.print()
+
+
+@app.command()
+def doctor(
+    ping_api: bool = typer.Option(
+        False, "--ping", help="Send a minimal live chat request to verify connectivity",
+    ),
+    json_output: bool = typer.Option(False, "--json", "-j", help="Output diagnostics as JSON"),
+) -> None:
+    """[bold cyan]Doctor[/bold cyan] Inspect LLM provider config (DeepSeek/OpenAI/Qwen/Ollama) and parsers."""
+    import importlib.util
+    import os
+
+    from skill_anything import llm as llm_module
+
+    cfg = llm_module.resolve_config()
+    parsers = {
+        "pdf": any(importlib.util.find_spec(m) is not None for m in ("pdfplumber", "fitz", "pypdf")),
+        "web": importlib.util.find_spec("bs4") is not None,
+        "video": importlib.util.find_spec("youtube_transcript_api") is not None,
+        "audio_local_whisper": importlib.util.find_spec("whisper") is not None,
+    }
+    fast_reasoning = llm_module.is_reasoning_model(cfg["fast_model"])
+    smart_reasoning = llm_module.is_reasoning_model(cfg["smart_model"])
+
+    ping_ok: bool | None = None
+    ping_detail = ""
+    if ping_api:
+        ping_ok, ping_detail = llm_module.ping(model=cfg["fast_model"])
+
+    report = {
+        "version": __version__,
+        "available": cfg["available"],
+        "provider": cfg["provider"],
+        "key_source": cfg["key_source"] or None,
+        "api_base": cfg["api_base"] or "https://api.openai.com/v1",
+        "fast_model": cfg["fast_model"],
+        "fast_is_reasoning": fast_reasoning,
+        "smart_model": cfg["smart_model"],
+        "smart_is_reasoning": smart_reasoning,
+        "json_mode_fast": not fast_reasoning,
+        "image_available": cfg["image_available"],
+        "concept_map_mode": "image-api" if cfg["image_available"] else "mermaid-auto",
+        "proxy": cfg["proxy"] or None,
+        "language": os.getenv("SKILL_ANYTHING_LANG", "auto"),
+        "parsers": parsers,
+    }
+    if ping_api:
+        report["ping"] = {"ok": ping_ok, "detail": ping_detail}
+
+    if json_output:
+        typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+        if ping_api and not ping_ok:
+            raise typer.Exit(1)
+        return
+
+    _show_banner()
+    table = Table(title="Skill-Anything Doctor", border_style="cyan")
+    table.add_column("Check", style="bold")
+    table.add_column("Value")
+    table.add_row(
+        "LLM Backend",
+        f"[green]{cfg['provider']}[/green] ({cfg['key_source']})"
+        if cfg["available"]
+        else "[yellow]offline (no API key found)[/yellow]",
+    )
+    table.add_row("API Base", report["api_base"])
+    table.add_row(
+        "Fast Model (map)",
+        f"{cfg['fast_model']} ({'reasoning' if fast_reasoning else 'json_object mode'})",
+    )
+    table.add_row(
+        "Smart Model (reduce)",
+        f"{cfg['smart_model']} ({'reasoning' if smart_reasoning else 'json_object mode'})",
+    )
+    table.add_row(
+        "Concept Map",
+        f"[green]Image API ({cfg['image_model']})[/green]"
+        if cfg["image_available"]
+        else "[cyan]Mermaid diagram (text-only API auto-fallback)[/cyan]",
+    )
+    table.add_row("Output Language", str(report["language"]))
+    if cfg["proxy"]:
+        table.add_row("Proxy", str(cfg["proxy"]))
+    parser_summary = ", ".join(
+        f"{name}: {'ok' if ok else 'missing'}" for name, ok in parsers.items()
+    )
+    table.add_row("Optional Parsers", parser_summary)
+    if ping_api:
+        status_str = f"[green]OK[/green] ({ping_detail})" if ping_ok else f"[red]FAILED[/red] ({ping_detail})"
+        table.add_row("Live Ping", status_str)
+    console.print(table)
+
+    if not cfg["available"]:
+        console.print(
+            "\n[dim]Tip: set DEEPSEEK_API_KEY, OPENAI_API_KEY, DASHSCOPE_API_KEY, or "
+            "SKILL_ANYTHING_API_KEY in .env to enable LLM generation.[/dim]"
+        )
+    if ping_api and not ping_ok:
+        raise typer.Exit(1)
 
 
 @app.command()

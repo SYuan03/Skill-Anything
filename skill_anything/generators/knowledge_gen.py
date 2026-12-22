@@ -22,9 +22,7 @@ notes (no LLM cost). Glossary is deduplicated in code.
 
 from __future__ import annotations
 
-import json
 import logging
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -36,6 +34,7 @@ from skill_anything.generators._concurrent import (
     resolve_fast_model,
     resolve_smart_model,
 )
+from skill_anything.generators._json_utils import parse_llm_json_object
 from skill_anything.grounding import (
     citation_for_chunk,
     citation_from_evidence,
@@ -77,10 +76,7 @@ examples, recommendations, or requirements that the section does not contain.
 Keep the amount of output proportional to the amount of source evidence; never
 pad a short section to meet a word or item target.
 
-Section title: {title}
-Section position: {position} of {total}
-
-Output ONLY valid JSON with these fields:
+Output ONLY a valid JSON object with these fields:
 
 {{
   "summary": "Concise summary of THIS section only (not the whole document).",
@@ -89,6 +85,9 @@ Output ONLY valid JSON with these fields:
   "notes": "Markdown with ### subheadings, bullet points, key formulas/examples. Self-contained for this section.",
   "evidence": ["2-5 short exact quotes copied verbatim from the section that support the output"]
 }}
+
+Section title: {title}
+Section position: {position} of {total}
 
 Section content:
 ---
@@ -220,6 +219,7 @@ class KnowledgeGenerator:
                 temperature=0.2,
                 max_tokens=2048,
                 model=fast_model,
+                json_mode=True,
             )
             if raw is None:
                 return None
@@ -333,6 +333,7 @@ class KnowledgeGenerator:
                     temperature=0.2,
                     max_tokens=4096,
                     model=smart_model,
+                    json_mode=True,
                 )
                 reduced = self._parse_json_object(raw) if raw else None
             except Exception as e:
@@ -409,21 +410,7 @@ class KnowledgeGenerator:
 
     @staticmethod
     def _parse_json_object(raw: str) -> dict | None:
-        raw = raw.strip()
-        if raw.startswith("```"):
-            raw = re.sub(r"^```\w*\n?", "", raw)
-            raw = re.sub(r"\n?```$", "", raw)
-        try:
-            data = json.loads(raw)
-        except json.JSONDecodeError:
-            match = re.search(r"\{.*\}", raw, re.DOTALL)
-            if not match:
-                return None
-            try:
-                data = json.loads(match.group())
-            except json.JSONDecodeError:
-                return None
-        return data if isinstance(data, dict) else None
+        return parse_llm_json_object(raw)
 
     @staticmethod
     def _dedup_glossary(items: list[dict]) -> list[GlossaryEntry]:
@@ -461,11 +448,13 @@ class KnowledgeGenerator:
             else:
                 position = s.id
             first_chunk = s.chunks[0].content if s.chunks else ""
+            sents = split_sentences(first_chunk, min_chars=4)
+            lead = sents[0][:120] if sents else first_chunk.strip()[:120]
             entries.append(
                 TimelineEntry(
                     position=position,
                     title=s.title,
-                    summary=first_chunk.split(".")[0][:120],
+                    summary=lead,
                 )
             )
         return entries
@@ -543,6 +532,7 @@ class KnowledgeGenerator:
         for c in chunks:
             pos = c.source_time or (f"p.{c.source_page}" if c.source_page else f"§{c.chunk_index + 1}")
             title = c.section or f"Part {c.chunk_index + 1}"
-            first_sentence = c.content.split(".")[0][:80]
+            sents = split_sentences(c.content, min_chars=4)
+            first_sentence = sents[0][:80] if sents else c.content.strip()[:80]
             entries.append(TimelineEntry(position=pos, title=title, summary=first_sentence))
         return entries

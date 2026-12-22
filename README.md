@@ -59,7 +59,8 @@ sa share output/paper.yaml
 - **Cross-lingual study packs (`--lang / -l`) & CJK support** — Generate notes, quizzes, and flashcards in any target language (e.g. English paper → `--lang zh` Chinese pack) while preserving verbatim source-language evidence quotes and CJK sentence/chunk boundaries.
 - **Built for long sources** — Section-aware map-reduce synthesis, ordered prompt windows for oversized chapters, concurrent execution (`--concurrency`), atomic disk caching, and FAST/SMART two-tier model routing.
 - **Portable everywhere (`--format all`)** — Emits 12-section Markdown guide, structured YAML, offline HTML site, import-ready Anki TSV (`--format anki`), and `SKILL.md` packages (`sa lint`, `sa package`, `sa import-skill`).
-- **Ready-to-run Agent Skill (`skills/skill-anything/`, v1.1.0)** — Includes zero-dependency local scripts for source extraction, strict quote validation, multi-format HTML/Anki/Markdown rendering, and SM-2 spaced repetition, plus optional Agensi hosted tools (Perplexity, Exa, Flux, ElevenLabs).
+- **First-class DeepSeek & OpenAI-compatible support (`sa doctor`)** — Auto-detects `DEEPSEEK_API_KEY`, `DASHSCOPE_API_KEY`, `MOONSHOT_API_KEY`, and `OPENROUTER_API_KEY` with smart default models; uses native `json_object` mode with auto-fallback, DeepSeek prefix-cache-friendly prompts, R1/reasoning `<think>` stripping & `max_tokens` headroom, LaTeX-tolerant JSON repair, token/cache usage reporting, and automatic Mermaid concept maps on text-only APIs.
+- **Ready-to-run Agent Skill (`skills/skill-anything/`, v1.1.0)** — Includes zero-dependency local scripts (< 20 KB each) for source extraction, strict quote validation, multi-format HTML/Anki/Markdown rendering, and SM-2 spaced repetition, plus optional Agensi hosted tools (Perplexity, Exa, Flux, ElevenLabs).
 
 ---
 
@@ -271,15 +272,25 @@ cp .env.example .env
 # Edit .env — set your API key and model
 ```
 
-Skill-Anything works with **any OpenAI-compatible API**:
+Skill-Anything works with **any OpenAI-compatible API** and auto-detects native provider keys:
 
-| Provider | `API_BASE` | Example Model |
-|:---------|:-----------|:-------------|
-| OpenAI | `https://api.openai.com/v1` | `gpt-4o` |
-| DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` |
-| Qwen (Dashscope) | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-max` |
-| Ollama (local) | `http://localhost:11434/v1` | `llama3` |
-| Any compatible API | Just set the base URL | — |
+| Provider | Zero-Config Env Var / `API_BASE` | Example Model |
+|:---------|:---------------------------------|:--------------|
+| **DeepSeek** | `DEEPSEEK_API_KEY` (auto `api.deepseek.com/v1`) | `deepseek-chat` / `deepseek-reasoner` |
+| **OpenAI** | `OPENAI_API_KEY` (`https://api.openai.com/v1`) | `gpt-4o` / `gpt-4o-mini` |
+| **Qwen (DashScope)** | `DASHSCOPE_API_KEY` (auto DashScope endpoint) | `qwen-plus` / `qwen-max` |
+| **Moonshot / Kimi** | `MOONSHOT_API_KEY` | `moonshot-v1-8k` |
+| **Ollama (local)** | `SKILL_ANYTHING_API_BASE=http://localhost:11434/v1` | `llama3` |
+
+```bash
+# Quick DeepSeek two-tier combo (fast parallel map + R1 global synthesis)
+export DEEPSEEK_API_KEY=sk-your-key
+export SKILL_ANYTHING_MODEL_FAST=deepseek-chat
+export SKILL_ANYTHING_MODEL_SMART=deepseek-reasoner
+
+# Verify provider, models, JSON mode, and parsers before running
+sa doctor --ping
+```
 
 > **No API key?** Skill-Anything still works — it falls back to rule-based generation. All features function, just with lower quality.
 
@@ -675,7 +686,8 @@ $ sa quiz output/transformer.yaml --difficulty hard --count 10
 
 | Command | Description |
 |:--------|:------------|
-| `sa version` | Show version |
+| `sa doctor` | Inspect LLM provider config, models, and optional parsers (`--ping` tests connectivity) | `sa doctor --ping` |
+| `sa version` | Show version | `sa version` |
 
 ### Common Options
 

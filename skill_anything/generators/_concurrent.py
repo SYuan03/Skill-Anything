@@ -17,6 +17,7 @@ import hashlib
 import json
 import logging
 import os
+import random
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -72,30 +73,30 @@ def resolve_fast_model(override: str | None = None) -> str:
     """Pick the 'fast' model for per-section work.
 
     Resolution order: explicit override -> SKILL_ANYTHING_MODEL_FAST env ->
-    SKILL_ANYTHING_MODEL env -> 'gpt-4o'. v0.3 introduces the two-tier
-    convention so users can route cheap per-section work to a smaller model.
+    SKILL_ANYTHING_MODEL env -> provider-aware default (e.g. 'deepseek-chat'
+    when using DeepSeek, 'gpt-4o' for OpenAI).
     """
-    from skill_anything.llm import _ensure_env
+    from skill_anything.llm import _ensure_env, default_model
 
     _ensure_env()
     return (
         override
         or os.getenv("SKILL_ANYTHING_MODEL_FAST")
         or os.getenv("SKILL_ANYTHING_MODEL")
-        or "gpt-4o"
+        or default_model()
     )
 
 
 def resolve_smart_model(override: str | None = None) -> str:
     """Pick the 'smart' model for the global reduce step. See resolve_fast_model."""
-    from skill_anything.llm import _ensure_env
+    from skill_anything.llm import _ensure_env, default_model
 
     _ensure_env()
     return (
         override
         or os.getenv("SKILL_ANYTHING_MODEL_SMART")
         or os.getenv("SKILL_ANYTHING_MODEL")
-        or "gpt-4o"
+        or default_model()
     )
 
 
@@ -110,13 +111,37 @@ def cache_key(prompt: str, model: str, version: str = "v1") -> str:
     return h.hexdigest()[:16]
 
 
+def _extract_status_code(error: Exception) -> int | None:
+    status = getattr(error, "status_code", None)
+    if isinstance(status, int):
+        return status
+    response = getattr(error, "response", None)
+    resp_status = getattr(response, "status_code", None)
+    return resp_status if isinstance(resp_status, int) else None
+
+
 def _is_retryable_error(error: Exception) -> bool:
     """Avoid spending retries on deterministic client/request errors."""
-    response = getattr(error, "response", None)
-    status = getattr(response, "status_code", None)
-    if isinstance(status, int) and 400 <= status < 500:
+    status = _extract_status_code(error)
+    if status is not None and 400 <= status < 500:
         return status in {408, 409, 425, 429}
     return True
+
+
+def _retry_delay(attempt: int, error: Exception | None = None) -> float:
+    """Compute jittered exponential backoff, honouring Retry-After headers."""
+    if error is not None:
+        response = getattr(error, "response", None)
+        headers = getattr(response, "headers", None)
+        if headers and hasattr(headers, "get"):
+            ra = headers.get("retry-after") or headers.get("Retry-After")
+            if ra is not None:
+                try:
+                    return max(0.5, min(float(ra), 30.0))
+                except (TypeError, ValueError):
+                    pass
+    base = min(2**attempt, 10)
+    return float(base) + random.uniform(0.0, 0.35)
 
 
 class LLMCache:
@@ -231,7 +256,7 @@ def map_llm(
                 value = fn(item)
                 if value is None:
                     if attempt < max_retries:
-                        time.sleep(min(2**attempt, 8))
+                        time.sleep(_retry_delay(attempt))
                         continue
                     return idx, None
                 if cache is not None and key_fn is not None and value is not None:
@@ -240,8 +265,7 @@ def map_llm(
             except Exception as e:
                 last_err = e
                 if attempt < max_retries and _is_retryable_error(e):
-                    # Exponential backoff: 1s, 2s, 4s ...
-                    time.sleep(min(2**attempt, 8))
+                    time.sleep(_retry_delay(attempt, e))
                 else:
                     break
         log.warning("map_llm item %d failed after retries: %s", idx, last_err)
