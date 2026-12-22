@@ -994,3 +994,200 @@ def test_mermaid_fallback_and_sa_doctor_for_deepseek(monkeypatch, sample_pack: S
     assert diag["smart_model"] == "deepseek-reasoner"
     assert diag["smart_is_reasoning"] is True
     assert diag["concept_map_mode"] == "mermaid-auto"
+
+
+def test_llm_transient_retry_hybrid_thinking_and_no_proxy(monkeypatch):
+    from types import SimpleNamespace
+
+    from skill_anything import llm
+
+    monkeypatch.setenv("SKILL_ANYTHING_API_KEY", "sk-custom-vllm")
+    monkeypatch.setenv("SKILL_ANYTHING_API_BASE", "https://vllm.example.jdcloud.com/v1")
+    monkeypatch.setenv("SKILL_ANYTHING_MODEL", "deepseek-v4.1-flash-1214")
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:7897")
+    monkeypatch.setenv("NO_PROXY", "localhost,.jdcloud.com")
+    monkeypatch.setenv("SKILL_ANYTHING_DISABLE_THINKING", "1")
+    monkeypatch.setenv("SKILL_ANYTHING_MAX_RETRIES", "4")
+    monkeypatch.setattr("skill_anything.llm.time.sleep", lambda _: None)
+
+    cfg = llm.resolve_config()
+    assert cfg["proxy"] == ""
+    assert cfg["disable_thinking"] is True
+
+    calls: list[dict] = []
+
+    class FakeTransientError(Exception):
+        status_code = 503
+
+    class FakeCompletions:
+        def create(self, **kwargs):
+            calls.append(dict(kwargs))
+            # 1st call: Envoy 503 overflow -> retried
+            if len(calls) == 1:
+                raise FakeTransientError("upstream connect error: overflow")
+            # 2nd call: hybrid thinking consumes max_tokens -> triggers auto-expand
+            if len(calls) == 2:
+                return SimpleNamespace(
+                    choices=[
+                        SimpleNamespace(
+                            finish_reason="length",
+                            message=SimpleNamespace(content="", reasoning="Thinking deeply..."),
+                        )
+                    ],
+                    usage={
+                        "prompt_tokens": 50,
+                        "completion_tokens": 128,
+                        "completion_tokens_details": {"reasoning_tokens": 128},
+                    },
+                )
+            # 3rd call: expanded max_tokens succeeds cleanly
+            return SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        finish_reason="stop",
+                        message=SimpleNamespace(content='{"ok": true}', reasoning="Done"),
+                    )
+                ],
+                usage={
+                    "prompt_tokens": 50,
+                    "completion_tokens": 30,
+                    "completion_tokens_details": {"reasoning_tokens": 20},
+                },
+            )
+
+    fake_client = SimpleNamespace(chat=SimpleNamespace(completions=FakeCompletions()))
+    monkeypatch.setattr(llm, "_get_client", lambda: (fake_client, "deepseek-v4.1-flash-1214"))
+
+    out = llm.chat([{"role": "user", "content": "Return JSON"}], max_tokens=128, json_mode=True)
+    assert out == '{"ok": true}'
+    assert len(calls) == 3
+    assert calls[0]["extra_body"] == {"chat_template_kwargs": {"enable_thinking": False}}
+    assert calls[2]["max_tokens"] >= 8192
+    usage = llm.get_usage()
+    assert usage["reasoning_tokens"] == 148
+
+
+def test_pdf_parser_tracks_true_pages_and_splits_unbookmarked_references():
+    from skill_anything.engine import Engine
+    from skill_anything.parsers.pdf_parser import PDFParser
+
+    parser = PDFParser()
+    pages = [
+        (1, "Abstract and introduction to the neural model architecture. " * 20),
+        (2, "Method details on page two with mathematical formulation. " * 45),
+        (3, "Training setup on page three with optimizer schedules. " * 45),
+        (4, "Conclusion summary of experimental findings.\n\nReferences\n[1] Doe et al., 2024."),
+        (5, "[2] Smith et al., 2025. Another cited paper.\n[3] Lee et al., 2026."),
+    ]
+    ranges = [("Intro", 1, 1), ("Method", 2, 3), ("Conclusion", 4, 5)]
+    sections = parser._build_sections(pages, ranges, "paper.pdf")
+
+    titles = [s.title for s in sections]
+    assert titles == ["Intro", "Method", "Conclusion", "References"]
+
+    # Method section spans pages 2 and 3; chunks must carry both true page numbers.
+    method_pages = {c.source_page for c in sections[1].chunks}
+    assert method_pages == {2, 3}
+
+    # References section is cleanly split and flagged as backmatter.
+    assert sections[2].metadata.get("is_backmatter") is None
+    assert "References" not in sections[2].content
+    assert sections[3].metadata.get("is_backmatter") is True
+
+    # Engine._build skips backmatter sections from generation while recording metadata.
+    pack = Engine()._build(sections, SourceType.PDF, "paper.pdf", "Test Paper")
+    assert pack.metadata.get("skipped_backmatter") == ["References"]
+    assert all("Smith et al." not in q.question for q in pack.quiz_questions)
+
+
+def test_llm_timeline_option_balancing_near_dedupe_and_offline_svg_concept_map(
+    monkeypatch, sample_pack: SkillPack, tmp_path: Path,
+):
+    from skill_anything.exporters.portable_exporter import WebExporter
+    from skill_anything.generators.knowledge_gen import KnowledgeGenerator
+    from skill_anything.generators.quiz_gen import QuizGenerator
+    from skill_anything.grounding import dedupe_by_text
+    from skill_anything.models import Difficulty, QuestionType, QuizQuestion
+
+    # 1. KnowledgeGenerator uses LLM per-section summaries for timeline instead of raw PDF first lines
+    sec = Section(
+        id="sec-001",
+        title="Architecture",
+        chunks=[
+            KnowledgeChunk(
+                content="(a) Figure caption noise.\nThe backbone uses sparse and linear attention for long contexts.",
+                section="Architecture",
+                section_id="sec-001",
+                chunk_index=0,
+                source_page=2,
+            )
+        ],
+        metadata={"page_start": 2, "page_end": 2},
+    )
+    monkeypatch.setattr("skill_anything.llm.is_available", lambda: True)
+    monkeypatch.setattr(
+        "skill_anything.llm.chat",
+        lambda messages, **kw: json.dumps(
+            {
+                "summary": "本节详解稀疏与线性混合注意力骨干架构。",
+                "key_concepts": ["混合注意力：支持长上下文处理。"],
+                "glossary": [],
+                "notes": "### 架构\n- 稀疏与线性注意力混合。",
+                "evidence": ["The backbone uses sparse and linear attention for long contexts."],
+                "cheat_sheet": "### Quick Ref",
+                "takeaways": ["Review hybrid attention."],
+                "learning_path": {"prerequisites": [], "next_steps": [], "resources": []},
+            },
+            ensure_ascii=False,
+        ),
+    )
+    k_out = KnowledgeGenerator(cache_dir=tmp_path / "kcache", concurrency=1, language="zh").generate([sec])
+    assert len(k_out.timeline) == 1
+    assert k_out.timeline[0].position == "p.2"
+    assert "混合注意力" in k_out.timeline[0].summary
+    assert "Figure caption" not in k_out.timeline[0].summary
+
+    # 2. QuizGenerator._balance_option_positions breaks Option-A bias while protecting letter-referencing explanations
+    qs = [
+        QuizQuestion(
+            question=f"Unique conceptual question number {i} about scientific encoders?",
+            options=["A. Correct idea", "B. Wrong 1", "C. Wrong 2", "D. Wrong 3"],
+            answer="A. Correct idea",
+            explanation="Scientific encoders map domain inputs into local states.",
+            difficulty=Difficulty.MEDIUM,
+            question_type=QuestionType.MULTIPLE_CHOICE,
+        )
+        for i in range(12)
+    ]
+    protected = QuizQuestion(
+        question="Letter-sensitive explanation question?",
+        options=["A. Correct idea", "B. Wrong 1", "C. Wrong 2", "D. Wrong 3"],
+        answer="A. Correct idea",
+        explanation="Option B is wrong because it omits the projector.",
+        difficulty=Difficulty.MEDIUM,
+        question_type=QuestionType.MULTIPLE_CHOICE,
+    )
+    QuizGenerator._balance_option_positions([*qs, protected])
+    letters = {q.answer[0] for q in qs}
+    assert len(letters) >= 3
+    for q in qs:
+        assert q.answer in q.options
+        assert "Correct idea" in q.answer
+    assert protected.answer == "A. Correct idea"
+
+    # 3. Near-duplicate deduplication removes overlapping CJK exercise titles while keeping distinct ones
+    titles = [
+        "为多模态科学输入设计统一编码与投影接口",
+        "为多模态科学输入设计统一编码与投影器接口",
+        "从执行轨迹构建带权工具组合图",
+    ]
+    deduped = dedupe_by_text(titles, lambda x: x, similarity_threshold=0.60)
+    assert len(deduped) == 2
+    assert "从执行轨迹构建带权工具组合图" in deduped
+
+    # 4. WebExporter embeds an offline clickable SVG concept map & CJK font stack
+    index_path = WebExporter().export(sample_pack, tmp_path / "web")
+    html_text = index_path.read_text(encoding="utf-8")
+    assert "conceptMapSvg" in html_text
+    assert "data-jump-concept" in html_text
+    assert "PingFang SC" in html_text

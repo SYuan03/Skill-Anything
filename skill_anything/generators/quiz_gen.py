@@ -8,6 +8,7 @@ minimum, then fans out concurrent LLM calls with disk-cached results.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 from pathlib import Path
@@ -56,9 +57,12 @@ or approaches.
 
 **Quality requirements:**
 - Difficulty distribution: 20% easy, 50% medium, 30% hard
-- Every question must have a thorough explanation (explain *why*, not just restate)
+- Every question must have a thorough explanation (explain *why*, referring to concepts by name rather than option letters like "B is wrong")
 - Only multiple_choice and scenario types need the "options" field; their "answer"
   MUST exactly match one of the 4 options (e.g. "B. ...")
+- Distribute the correct option evenly across A, B, C, and D across questions
+  (do NOT repeatedly put the right answer in A), and keep all 4 options similar
+  in length and specificity
 - Include one short verbatim quote from the section in "evidence". Copy it
   exactly; the item will be rejected if the quote cannot be found in the source.
 
@@ -216,7 +220,10 @@ class QuizGenerator:
             questions.extend(unique[:requested])
             rejected += len(section_questions) - min(len(unique), requested)
         if questions:
-            output = dedupe_by_text(questions, lambda item: item.question)[:sum(quotas.values())]
+            output = dedupe_by_text(
+                questions, lambda item: item.question, similarity_threshold=0.80,
+            )[:sum(quotas.values())]
+            self._balance_option_positions(output)
             rejected += len(questions) - len(output)
             self.diagnostics.update(mode="llm", accepted=len(output), rejected=rejected)
             return output
@@ -311,6 +318,49 @@ class QuizGenerator:
             difficulty=difficulty,
             question_type=question_type,
         )
+
+    @staticmethod
+    def _explanation_mentions_option_letters(explanation: str) -> bool:
+        """Return True if an explanation refers to options by letter (A/B/C/D)."""
+        return bool(
+            re.search(
+                r"(?:option\s+[A-D]\b|(?:^|[\s，。；、:：(（])[A-D](?:\s*(?:is|are|was|were|错|对|正确|错误|选项|项|不|与|把|将|仅|只|[.)、])))",
+                explanation,
+            )
+        )
+
+    @classmethod
+    def _balance_option_positions(cls, questions: list[QuizQuestion]) -> None:
+        """Deterministically redistribute MCQ/scenario option positions to remove Option-A bias.
+
+        Skips any question whose explanation references options by letter so
+        explanations never become inconsistent with option labels.
+        """
+        letters = ("A", "B", "C", "D")
+        for q in questions:
+            if q.question_type not in {QuestionType.MULTIPLE_CHOICE, QuestionType.SCENARIO}:
+                continue
+            if len(q.options) != 4:
+                continue
+            if cls._explanation_mentions_option_letters(q.explanation):
+                continue
+            matched = cls._match_option(q.answer, q.options)
+            if matched is None:
+                continue
+
+            bodies = [re.sub(r"^[A-Da-d][.)]\s*", "", opt.strip()) for opt in q.options]
+            correct_idx = q.options.index(matched)
+            digest = hashlib.sha256(q.question.encode("utf-8")).digest()
+            # Build a deterministic permutation of [0, 1, 2, 3] seeded by the question.
+            order = sorted(range(4), key=lambda idx: (digest[idx], idx))
+            if order == [0, 1, 2, 3]:
+                shift = (digest[4] % 3) + 1
+                order = order[shift:] + order[:shift]
+
+            new_options = [f"{letters[pos]}. {bodies[orig]}" for pos, orig in enumerate(order)]
+            new_correct_pos = order.index(correct_idx)
+            q.options = new_options
+            q.answer = new_options[new_correct_pos]
 
     @staticmethod
     def _is_well_formed(question: QuizQuestion) -> bool:

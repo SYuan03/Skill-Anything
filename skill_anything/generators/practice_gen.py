@@ -204,11 +204,15 @@ class PracticeGenerator:
                     continue
                 ex.citation = citation
                 section_exercises.append(ex)
-            unique = dedupe_by_text(section_exercises, lambda item: item.title)
+            unique = dedupe_by_text(
+                section_exercises, lambda item: item.title, similarity_threshold=0.60,
+            )
             exercises.extend(unique[:requested])
             rejected += len(section_exercises) - min(len(unique), requested)
         if exercises:
-            output = dedupe_by_text(exercises, lambda item: item.title)[:sum(quotas.values())]
+            output = dedupe_by_text(
+                exercises, lambda item: item.title, similarity_threshold=0.60,
+            )[:sum(quotas.values())]
             rejected += len(exercises) - len(output)
             self.diagnostics.update(mode="llm", accepted=len(output), rejected=rejected)
             return output

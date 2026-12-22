@@ -209,11 +209,15 @@ class FlashcardGenerator:
                     )
                 else:
                     rejected += 1
-            unique = dedupe_by_text(section_cards, lambda item: item.front)
+            unique = dedupe_by_text(
+                section_cards, lambda item: item.front, similarity_threshold=0.78,
+            )
             cards.extend(unique[:requested])
             rejected += len(section_cards) - min(len(unique), requested)
         if cards:
-            output = dedupe_by_text(cards, lambda item: item.front)[:sum(quotas.values())]
+            output = dedupe_by_text(
+                cards, lambda item: item.front, similarity_threshold=0.78,
+            )[:sum(quotas.values())]
             rejected += len(cards) - len(output)
             self.diagnostics.update(mode="llm", accepted=len(output), rejected=rejected)
             return output

@@ -82,6 +82,7 @@ def resolve_fast_model(override: str | None = None) -> str:
     return (
         override
         or os.getenv("SKILL_ANYTHING_MODEL_FAST")
+        or os.getenv("SKILL_ANYTHING_FAST_MODEL")
         or os.getenv("SKILL_ANYTHING_MODEL")
         or default_model()
     )
@@ -95,6 +96,7 @@ def resolve_smart_model(override: str | None = None) -> str:
     return (
         override
         or os.getenv("SKILL_ANYTHING_MODEL_SMART")
+        or os.getenv("SKILL_ANYTHING_SMART_MODEL")
         or os.getenv("SKILL_ANYTHING_MODEL")
         or default_model()
     )

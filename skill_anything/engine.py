@@ -359,25 +359,34 @@ class Engine:
             cache_dir=cache_root, concurrency=self.concurrency, language=self.language,
         )
 
+        content_sections = [s for s in sections if not s.metadata.get("is_backmatter")]
+        skipped_backmatter = [s.title for s in sections if s.metadata.get("is_backmatter")]
+        active_sections = content_sections or sections
+        if skipped_backmatter and content_sections:
+            log.info(
+                "Skipping backmatter sections from generation: %s",
+                ", ".join(skipped_backmatter),
+            )
+
         # Flatten for back-compat tools that walk chunks directly.
-        chunks = [c for s in sections for c in s.chunks]
+        chunks = [c for s in active_sections for c in s.chunks]
         log.info(
             "Extracted %d sections (%d chunks) from %s",
-            len(sections), len(chunks), source_ref,
+            len(active_sections), len(chunks), source_ref,
         )
 
         from skill_anything import llm as llm_module
 
         llm_module.reset_usage()
-        budgets = self._adaptive_generation_budgets(sections)
-        knowledge = knowledge_gen.generate(sections)
-        quiz_questions = quiz_gen.generate(sections, total=budgets["quiz"])
-        flashcards = flashcard_gen.generate(sections, total=budgets["flashcards"])
-        exercises = practice_gen.generate(sections, total=budgets["exercises"])
+        budgets = self._adaptive_generation_budgets(active_sections)
+        knowledge = knowledge_gen.generate(active_sections)
+        quiz_questions = quiz_gen.generate(active_sections, total=budgets["quiz"])
+        flashcards = flashcard_gen.generate(active_sections, total=budgets["flashcards"])
+        exercises = practice_gen.generate(active_sections, total=budgets["exercises"])
         usage = llm_module.get_usage()
 
         metadata: dict[str, object] = {
-            "total_sections": len(sections),
+            "total_sections": len(active_sections),
             "total_chunks": len(chunks),
             "total_questions": len(quiz_questions),
             "total_flashcards": len(flashcards),
@@ -400,6 +409,8 @@ class Engine:
                 "exercises": practice_gen.diagnostics,
             },
         }
+        if skipped_backmatter and content_sections:
+            metadata["skipped_backmatter"] = skipped_backmatter
         if usage.get("calls", 0) > 0:
             metadata["usage"] = usage
 

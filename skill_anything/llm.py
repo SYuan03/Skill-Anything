@@ -11,11 +11,14 @@ from __future__ import annotations
 import base64
 import logging
 import os
+import random
 import re
 import threading
+import time
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
+from urllib.request import proxy_bypass
 
 log = logging.getLogger(__name__)
 
@@ -23,11 +26,14 @@ _env_loaded = False
 _state_lock = threading.Lock()
 _CLIENT_CACHE: dict[tuple[str, str, str], Any] = {}
 _JSON_MODE_UNSUPPORTED: set[tuple[str, str]] = set()
+_EXTRA_BODY_UNSUPPORTED: set[tuple[str, str]] = set()
+_IMAGE_API_UNSUPPORTED: set[str] = set()
 _USAGE: dict[str, int] = {
     "calls": 0,
     "prompt_tokens": 0,
     "completion_tokens": 0,
     "cached_tokens": 0,
+    "reasoning_tokens": 0,
 }
 
 # Known text-only API hosts that do not expose /images/generations.
@@ -168,12 +174,25 @@ def resolve_config() -> dict[str, Any]:
         or fallback_model
         or _infer_model_for_base(api_base)
     )
-    proxy = (
-        os.getenv("SKILL_ANYTHING_PROXY")
-        or os.getenv("HTTPS_PROXY")
-        or os.getenv("HTTP_PROXY")
-        or ""
+    fast_model = (
+        os.getenv("SKILL_ANYTHING_MODEL_FAST")
+        or os.getenv("SKILL_ANYTHING_FAST_MODEL")
+        or model
     )
+    smart_model = (
+        os.getenv("SKILL_ANYTHING_MODEL_SMART")
+        or os.getenv("SKILL_ANYTHING_SMART_MODEL")
+        or model
+    )
+    explicit_proxy = os.getenv("SKILL_ANYTHING_PROXY") or ""
+    env_proxy = os.getenv("HTTPS_PROXY") or os.getenv("HTTP_PROXY") or ""
+    effective_host = (urlparse(api_base or "https://api.openai.com/v1").hostname or "").lower()
+    if explicit_proxy:
+        proxy = explicit_proxy
+    elif env_proxy and effective_host and not _host_bypasses_proxy(effective_host):
+        proxy = env_proxy
+    else:
+        proxy = ""
     provider = _infer_provider(api_base, provider_hint) if api_key else "offline"
 
     return {
@@ -183,9 +202,12 @@ def resolve_config() -> dict[str, Any]:
         "api_key": api_key,
         "api_base": api_base,
         "model": model,
-        "fast_model": os.getenv("SKILL_ANYTHING_MODEL_FAST") or model,
-        "smart_model": os.getenv("SKILL_ANYTHING_MODEL_SMART") or model,
+        "fast_model": fast_model,
+        "smart_model": smart_model,
         "proxy": proxy,
+        "explicit_proxy": explicit_proxy,
+        "disable_thinking": _disable_thinking_requested(),
+        "max_retries": _max_retries(),
         "image_api_base": os.getenv("SKILL_ANYTHING_IMAGE_API_BASE") or "",
         "image_model": os.getenv("SKILL_ANYTHING_IMAGE_MODEL", "dall-e-3"),
         "image_available": image_generation_available(
@@ -214,10 +236,55 @@ def get_usage() -> dict[str, int]:
         return dict(_USAGE)
 
 
-def _record_usage(usage_obj: Any) -> None:
-    """Record prompt, completion, and cached tokens from OpenAI/DeepSeek responses."""
+def _host_bypasses_proxy(host: str) -> bool:
+    """Return True if *host* matches NO_PROXY / no_proxy or system bypass rules."""
+    no_proxy = os.getenv("NO_PROXY") or os.getenv("no_proxy") or ""
+    if no_proxy:
+        for raw_entry in no_proxy.split(","):
+            entry = raw_entry.strip().lower()
+            if not entry:
+                continue
+            if entry == "*":
+                return True
+            bare = entry.lstrip(".")
+            if host == bare or host.endswith(f".{bare}"):
+                return True
+    try:
+        return bool(proxy_bypass(host))
+    except Exception:
+        return False
+
+
+def _disable_thinking_requested() -> bool:
+    return os.getenv("SKILL_ANYTHING_DISABLE_THINKING", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
+def _max_retries() -> int:
+    raw = os.getenv("SKILL_ANYTHING_MAX_RETRIES", "5").strip()
+    try:
+        return max(0, min(20, int(raw)))
+    except ValueError:
+        return 5
+
+
+def _request_timeout() -> float:
+    raw = os.getenv("SKILL_ANYTHING_TIMEOUT", "90").strip()
+    try:
+        return max(10.0, min(600.0, float(raw)))
+    except ValueError:
+        return 90.0
+
+
+def _record_usage(usage_obj: Any) -> int:
+    """Record prompt, completion, cached, and reasoning tokens. Returns reasoning_tokens."""
     if usage_obj is None:
-        return
+        return 0
+    reasoning = 0
     if isinstance(usage_obj, dict):
         prompt = int(usage_obj.get("prompt_tokens") or 0)
         completion = int(usage_obj.get("completion_tokens") or 0)
@@ -225,6 +292,9 @@ def _record_usage(usage_obj: Any) -> None:
         details = usage_obj.get("prompt_tokens_details")
         if not cached and isinstance(details, dict):
             cached = int(details.get("cached_tokens") or 0)
+        comp_details = usage_obj.get("completion_tokens_details")
+        if isinstance(comp_details, dict):
+            reasoning = int(comp_details.get("reasoning_tokens") or 0)
     else:
         prompt = int(getattr(usage_obj, "prompt_tokens", 0) or 0)
         completion = int(getattr(usage_obj, "completion_tokens", 0) or 0)
@@ -232,12 +302,17 @@ def _record_usage(usage_obj: Any) -> None:
         details = getattr(usage_obj, "prompt_tokens_details", None)
         if not cached and details is not None:
             cached = int(getattr(details, "cached_tokens", 0) or 0)
+        comp_details = getattr(usage_obj, "completion_tokens_details", None)
+        if comp_details is not None:
+            reasoning = int(getattr(comp_details, "reasoning_tokens", 0) or 0)
 
     with _state_lock:
         _USAGE["calls"] += 1
         _USAGE["prompt_tokens"] += prompt
         _USAGE["completion_tokens"] += completion
         _USAGE["cached_tokens"] += cached
+        _USAGE["reasoning_tokens"] += reasoning
+    return reasoning
 
 
 def image_generation_available(
@@ -267,11 +342,16 @@ def image_generation_available(
     if not api_base:
         return True
     host = (urlparse(api_base).hostname or "").lower()
-    return not any(host == blocked or host.endswith(f".{blocked}") for blocked in _TEXT_ONLY_IMAGE_HOSTS)
+    if any(host == blocked or host.endswith(f".{blocked}") for blocked in _TEXT_ONLY_IMAGE_HOSTS):
+        return False
+    with _state_lock:
+        if api_base.rstrip("/") in _IMAGE_API_UNSUPPORTED:
+            return False
+    return True
 
 
-def _build_openai_client(api_key: str, api_base: str, proxy: str) -> Any | None:
-    cache_key = (api_key, api_base, proxy)
+def _build_openai_client(api_key: str, api_base: str, explicit_proxy: str) -> Any | None:
+    cache_key = (api_key, api_base, explicit_proxy)
     with _state_lock:
         existing = _CLIENT_CACHE.get(cache_key)
     if existing is not None:
@@ -282,18 +362,23 @@ def _build_openai_client(api_key: str, api_base: str, proxy: str) -> Any | None:
     except ImportError:
         return None
 
-    kwargs: dict[str, Any] = {"api_key": api_key}
+    timeout_s = _request_timeout()
+    # Use max_retries=0 so transient retries (503 overflow, 429 Retry-After,
+    # connection resets) are handled once in chat() with consistent backoff.
+    kwargs: dict[str, Any] = {"api_key": api_key, "max_retries": 0}
     if api_base:
         kwargs["base_url"] = api_base
-    if proxy:
-        try:
-            import httpx
+    try:
+        import httpx
 
-            kwargs["http_client"] = httpx.Client(proxy=proxy, timeout=180.0)
-        except ImportError:
-            pass
-    else:
-        kwargs["timeout"] = 180.0
+        timeout_obj: Any = httpx.Timeout(timeout_s, connect=min(15.0, timeout_s))
+        if explicit_proxy:
+            kwargs["http_client"] = httpx.Client(proxy=explicit_proxy, timeout=timeout_obj)
+        else:
+            # Letting httpx inherit env vars preserves NO_PROXY for localhost/intranet hosts.
+            kwargs["timeout"] = timeout_obj
+    except ImportError:
+        kwargs["timeout"] = timeout_s
 
     client = OpenAI(**kwargs)
     with _state_lock:
@@ -306,7 +391,7 @@ def _get_client() -> tuple[Any, str]:
     cfg = resolve_config()
     if not cfg["available"]:
         return None, cfg["model"]
-    client = _build_openai_client(cfg["api_key"], cfg["api_base"], cfg["proxy"])
+    client = _build_openai_client(cfg["api_key"], cfg["api_base"], cfg["explicit_proxy"])
     return client, cfg["model"]
 
 
@@ -317,23 +402,77 @@ def _get_image_client() -> tuple[Any, str]:
         return None, cfg["image_model"]
 
     image_base = cfg["image_api_base"] or cfg["api_base"]
-    client = _build_openai_client(cfg["api_key"], image_base, cfg["proxy"])
+    client = _build_openai_client(cfg["api_key"], image_base, cfg["explicit_proxy"])
     return client, cfg["image_model"]
+
+
+def _status_code(error: Exception) -> int | None:
+    status = getattr(error, "status_code", None)
+    if isinstance(status, int):
+        return status
+    resp = getattr(error, "response", None)
+    resp_status = getattr(resp, "status_code", None)
+    return resp_status if isinstance(resp_status, int) else None
 
 
 def _is_json_mode_error(error: Exception) -> bool:
     """Return True when a provider rejects ``response_format`` with a 400 error."""
-    status = getattr(error, "status_code", None)
-    if status is None:
-        resp = getattr(error, "response", None)
-        status = getattr(resp, "status_code", None)
-    if status != 400:
+    if _status_code(error) != 400:
         return False
     msg = str(error).lower()
     return any(
         token in msg
         for token in ("response_format", "json_object", "json mode", "not support", "unsupported")
     )
+
+
+def _is_extra_body_error(error: Exception) -> bool:
+    """Return True when a provider rejects ``chat_template_kwargs`` with a 400 error."""
+    if _status_code(error) != 400:
+        return False
+    msg = str(error).lower()
+    return any(
+        token in msg
+        for token in ("chat_template_kwargs", "enable_thinking", "extra_body", "unrecognized", "unknown field")
+    )
+
+
+def _is_transient_error(error: Exception) -> bool:
+    """Return True for retryable rate-limit, overload (503), or network reset errors."""
+    status = _status_code(error)
+    if status in (408, 429, 500, 502, 503, 504):
+        return True
+    if status is not None:
+        return False
+    if isinstance(error, (TimeoutError, ConnectionError)):
+        return True
+    name = type(error).__name__.lower()
+    if any(tok in name for tok in ("timeout", "connect", "protocol", "network")):
+        return True
+    msg = str(error).lower()
+    return any(
+        tok in msg
+        for tok in ("overflow", "reset by peer", "connection reset", "timed out", "temporarily unavailable")
+    )
+
+
+def _retry_delay(attempt: int, error: Exception) -> float:
+    response = getattr(error, "response", None)
+    headers = getattr(response, "headers", None)
+    if headers is not None:
+        retry_after = headers.get("retry-after") or headers.get("Retry-After")
+        if retry_after:
+            try:
+                return max(0.2, min(30.0, float(retry_after)))
+            except ValueError:
+                pass
+    # Load-balancer 503 overflow bursts (e.g. shared vLLM / Envoy gateways)
+    # fail fast (<0.3s) when a single backend pod is saturated; retry briskly
+    # instead of stalling for 12s per attempt, while keeping polite exponential
+    # backoff for 429 rate limits.
+    if _status_code(error) == 503:
+        return min(2.0, 0.25 * (1.4**attempt) + random.uniform(0.0, 0.25))
+    return min(12.0, 0.4 * (2**attempt) + random.uniform(0.0, 0.4))
 
 
 def _effective_max_tokens(model: str, requested: int) -> int:
@@ -355,6 +494,31 @@ def _mark_json_mode_unsupported(api_base: str, model: str) -> None:
         _JSON_MODE_UNSUPPORTED.add((api_base, model))
 
 
+def _should_disable_thinking(api_base: str, model: str) -> bool:
+    if not _disable_thinking_requested():
+        return False
+    with _state_lock:
+        return (api_base, model) not in _EXTRA_BODY_UNSUPPORTED
+
+
+def _mark_extra_body_unsupported(api_base: str, model: str) -> None:
+    with _state_lock:
+        _EXTRA_BODY_UNSUPPORTED.add((api_base, model))
+
+
+def _message_has_reasoning(message: Any, reasoning_tokens: int) -> bool:
+    if reasoning_tokens > 0:
+        return True
+    if isinstance(message, dict):
+        return bool(message.get("reasoning") or message.get("reasoning_content"))
+    if getattr(message, "reasoning", None) or getattr(message, "reasoning_content", None):
+        return True
+    extra = getattr(message, "model_extra", None)
+    if isinstance(extra, dict):
+        return bool(extra.get("reasoning") or extra.get("reasoning_content"))
+    return False
+
+
 def chat(
     messages: list[dict[str, str]],
     *,
@@ -365,8 +529,11 @@ def chat(
 ) -> str | None:
     """Send a chat completion request; returns response text or *None* on failure.
 
-    Supports OpenAI, DeepSeek (``deepseek-chat`` and ``deepseek-reasoner``),
-    Qwen, Moonshot, OpenRouter, Ollama, and any OpenAI-compatible endpoint.
+    Supports OpenAI, DeepSeek (``deepseek-chat``, ``deepseek-reasoner``, and
+    hybrid thinking models such as DeepSeek V4 / Qwen3 on vLLM), Moonshot,
+    OpenRouter, Ollama, and any OpenAI-compatible endpoint. Automatically
+    retries transient 429/502/503/504 errors and expands ``max_tokens`` once if
+    a hybrid thinking model exhausts its token budget inside reasoning.
     """
     client, configured_model = _get_client()
     cfg = resolve_config()
@@ -374,77 +541,133 @@ def chat(
     api_base = cfg["api_base"] or "https://api.openai.com/v1"
     eff_max_tokens = _effective_max_tokens(selected_model, max_tokens)
     use_json = _should_use_json_mode(api_base, selected_model, json_mode)
+    disable_thinking = _should_disable_thinking(api_base, selected_model)
+    max_retries = _max_retries()
 
-    if client is None:
-        # ``httpx`` is already a core dependency. Keeping this small fallback
-        # means chat still works in constrained installs where the optional
-        # OpenAI SDK is absent, and with any OpenAI-compatible endpoint.
-        api_key = cfg["api_key"]
-        if not api_key:
-            return None
-        proxy = cfg["proxy"]
-        import httpx
+    if client is None and not cfg["api_key"]:
+        return None
 
-        client_kwargs: dict[str, Any] = {"timeout": 180.0}
-        if proxy:
-            client_kwargs["proxy"] = proxy
+    def _invoke(
+        *,
+        with_json_mode: bool,
+        with_disable_thinking: bool,
+        token_limit: int,
+    ) -> tuple[str | None, str | None, bool]:
+        if client is None:
+            import httpx
 
-        def _post(with_json_mode: bool) -> dict[str, Any]:
+            timeout_s = _request_timeout()
+            client_kwargs: dict[str, Any] = {
+                "timeout": httpx.Timeout(timeout_s, connect=min(15.0, timeout_s)),
+            }
+            if cfg["explicit_proxy"]:
+                client_kwargs["proxy"] = cfg["explicit_proxy"]
+
             request_data: dict[str, Any] = {
                 "model": selected_model,
                 "messages": messages,
-                "max_tokens": eff_max_tokens,
+                "max_tokens": token_limit,
             }
             if _allows_custom_temperature(selected_model):
                 request_data["temperature"] = temperature
             if with_json_mode:
                 request_data["response_format"] = {"type": "json_object"}
+            if with_disable_thinking:
+                request_data["chat_template_kwargs"] = {"enable_thinking": False}
+
             with httpx.Client(**client_kwargs) as http_client:
                 response = http_client.post(
                     f"{api_base.rstrip('/')}/chat/completions",
-                    headers={"Authorization": f"Bearer {api_key}"},
+                    headers={"Authorization": f"Bearer {cfg['api_key']}"},
                     json=request_data,
                 )
                 response.raise_for_status()
-                return response.json()
+                data = response.json()
 
-        try:
-            data = _post(use_json)
-        except Exception as err:
-            if use_json and _is_json_mode_error(err):
-                _mark_json_mode_unsupported(api_base, selected_model)
-                data = _post(False)
-            else:
-                raise
+            reasoning_tokens = _record_usage(data.get("usage"))
+            choice = data["choices"][0]
+            msg = choice["message"]
+            raw_content = msg.get("content")
+            finish_reason = choice.get("finish_reason")
+            has_reasoning = _message_has_reasoning(msg, reasoning_tokens)
+            return raw_content, finish_reason, has_reasoning
 
-        _record_usage(data.get("usage"))
-        content = data["choices"][0]["message"].get("content")
-        return _strip_thinking_tags(content) if content else None
-
-    def _call_sdk(with_json_mode: bool) -> Any:
         request_kwargs: dict[str, Any] = {
             "model": selected_model,
             "messages": messages,
-            "max_tokens": eff_max_tokens,
+            "max_tokens": token_limit,
         }
         if _allows_custom_temperature(selected_model):
             request_kwargs["temperature"] = temperature
         if with_json_mode:
             request_kwargs["response_format"] = {"type": "json_object"}
-        return client.chat.completions.create(**request_kwargs)
+        if with_disable_thinking:
+            request_kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
 
-    try:
-        resp = _call_sdk(use_json)
-    except Exception as err:
-        if use_json and _is_json_mode_error(err):
-            _mark_json_mode_unsupported(api_base, selected_model)
-            resp = _call_sdk(False)
-        else:
-            raise
+        resp = client.chat.completions.create(**request_kwargs)
+        reasoning_tokens = _record_usage(getattr(resp, "usage", None))
+        choice = resp.choices[0]
+        msg = choice.message
+        raw_content = getattr(msg, "content", None)
+        finish_reason = getattr(choice, "finish_reason", None)
+        has_reasoning = _message_has_reasoning(msg, reasoning_tokens)
+        return raw_content, finish_reason, has_reasoning
 
-    _record_usage(getattr(resp, "usage", None))
-    content = resp.choices[0].message.content
-    return _strip_thinking_tags(content) if content else None
+    def _invoke_with_retries(token_limit: int) -> tuple[str | None, str | None, bool]:
+        nonlocal use_json, disable_thinking
+        for attempt in range(max_retries + 1):
+            try:
+                return _invoke(
+                    with_json_mode=use_json,
+                    with_disable_thinking=disable_thinking,
+                    token_limit=token_limit,
+                )
+            except Exception as err:
+                if use_json and _is_json_mode_error(err):
+                    _mark_json_mode_unsupported(api_base, selected_model)
+                    use_json = False
+                    continue
+                if disable_thinking and _is_extra_body_error(err):
+                    _mark_extra_body_unsupported(api_base, selected_model)
+                    disable_thinking = False
+                    continue
+                if _is_transient_error(err) and attempt < max_retries:
+                    delay = _retry_delay(attempt, err)
+                    log.debug(
+                        "Transient LLM error on %s (%s); retrying in %.2fs (%d/%d)",
+                        selected_model,
+                        err,
+                        delay,
+                        attempt + 1,
+                        max_retries,
+                    )
+                    time.sleep(delay)
+                    continue
+                raise
+        return None, None, False  # pragma: no cover
+
+    raw_content, finish_reason, has_reasoning = _invoke_with_retries(eff_max_tokens)
+    cleaned = _strip_thinking_tags(raw_content) if raw_content else ""
+
+    # Hybrid thinking models (e.g. DeepSeek V4.x, Qwen3) consume max_tokens on
+    # chain-of-thought reasoning. If thinking exhausted the budget before
+    # producing complete output, automatically expand max_tokens once.
+    if (
+        finish_reason == "length"
+        and eff_max_tokens < 16384
+        and (not cleaned or (has_reasoning and json_mode))
+    ):
+        expanded = min(16384, max(eff_max_tokens * 3, 8192))
+        log.debug(
+            "Model %s hit length limit with reasoning=%s; retrying with max_tokens=%d",
+            selected_model,
+            has_reasoning,
+            expanded,
+        )
+        raw_content, _, _ = _invoke_with_retries(expanded)
+        cleaned = _strip_thinking_tags(raw_content) if raw_content else ""
+
+    return cleaned or None
 
 
 def ping(*, model: str | None = None) -> tuple[bool, str]:
@@ -455,7 +678,7 @@ def ping(*, model: str | None = None) -> tuple[bool, str]:
         reply = chat(
             [{"role": "user", "content": "Reply with the single word OK."}],
             temperature=0.0,
-            max_tokens=16,
+            max_tokens=256,
             model=model,
             json_mode=False,
         )
@@ -504,7 +727,15 @@ def generate_image(
         else:
             return resp.data[0].url
     except Exception as e:
-        log.warning("Image generation failed: %s", e)
+        if _status_code(e) in (404, 405, 501):
+            cfg = resolve_config()
+            image_base = (cfg["image_api_base"] or cfg["api_base"] or "").rstrip("/")
+            if image_base:
+                with _state_lock:
+                    _IMAGE_API_UNSUPPORTED.add(image_base)
+            log.info("Image endpoint not exposed (%s); falling back to Mermaid concept map.", e)
+        else:
+            log.warning("Image generation failed: %s", e)
         return None
 
 

@@ -199,14 +199,45 @@ def split_sections_for_generation(
     return windows
 
 
-def dedupe_by_text(items: list, value) -> list:
-    """Return items in order with case/whitespace-equivalent values removed."""
+def _text_shingles(text: str) -> set[str]:
+    """Build a lightweight multilingual token/bigram set for near-duplicate checks."""
+    norm = normalize_evidence(text).casefold()
+    tokens: set[str] = set(re.findall(r"[a-z0-9]+", norm))
+    cjk = "".join(re.findall(r"[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]", norm))
+    if len(cjk) >= 2:
+        tokens.update(cjk[i : i + 2] for i in range(len(cjk) - 1))
+    elif cjk:
+        tokens.add(cjk)
+    return tokens
+
+
+def dedupe_by_text(
+    items: list,
+    value,
+    *,
+    similarity_threshold: float | None = None,
+) -> list:
+    """Return items in order with exact (and optional near-duplicate) values removed."""
     seen: set[str] = set()
+    seen_shingles: list[set[str]] = []
     unique = []
     for item in items:
-        key = normalize_evidence(value(item)).casefold()
+        raw = value(item)
+        key = normalize_evidence(raw).casefold()
         if not key or key in seen:
             continue
+        if similarity_threshold is not None:
+            shingles = _text_shingles(raw)
+            # Only apply fuzzy Jaccard dedup on non-trivial titles/prompts (>= 5 shingles)
+            # so terse labels like "Q for Chapter 1" vs "Q for Chapter 2" are preserved.
+            if len(shingles) >= 5:
+                if any(
+                    len(shingles & prev) / len(shingles | prev) >= similarity_threshold
+                    for prev in seen_shingles
+                    if len(prev) >= 5
+                ):
+                    continue
+                seen_shingles.append(shingles)
         seen.add(key)
         unique.append(item)
     return unique

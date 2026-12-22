@@ -35,6 +35,11 @@ def isolate_llm_and_cache(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> No
         "SKILL_ANYTHING_MODEL",
         "SKILL_ANYTHING_MODEL_FAST",
         "SKILL_ANYTHING_MODEL_SMART",
+        "SKILL_ANYTHING_FAST_MODEL",
+        "SKILL_ANYTHING_SMART_MODEL",
+        "SKILL_ANYTHING_PROXY",
+        "SKILL_ANYTHING_DISABLE_THINKING",
+        "SKILL_ANYTHING_MAX_RETRIES",
         "SKILL_ANYTHING_IMAGE_API_BASE",
         "SKILL_ANYTHING_IMAGE_MODEL",
         "SKILL_ANYTHING_LANG",
@@ -44,6 +49,8 @@ def isolate_llm_and_cache(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> No
     monkeypatch.setattr(llm_module, "_env_loaded", True)
     llm_module._CLIENT_CACHE.clear()
     llm_module._JSON_MODE_UNSUPPORTED.clear()
+    llm_module._EXTRA_BODY_UNSUPPORTED.clear()
+    llm_module._IMAGE_API_UNSUPPORTED.clear()
     llm_module.reset_usage()
 
 

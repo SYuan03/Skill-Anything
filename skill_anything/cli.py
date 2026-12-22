@@ -115,11 +115,17 @@ def _show_result(pack: SkillPack, output_dir: Path, *, format: str = "study") ->
         prompt_t = int(usage.get("prompt_tokens", 0))
         comp_t = int(usage.get("completion_tokens", 0))
         cached_t = int(usage.get("cached_tokens", 0))
-        cache_note = f", {cached_t:,} cached" if cached_t else ""
+        reasoning_t = int(usage.get("reasoning_tokens", 0))
+        extras: list[str] = []
+        if reasoning_t:
+            extras.append(f"{reasoning_t:,} reasoning")
+        if cached_t:
+            extras.append(f"{cached_t:,} cached")
+        extra_note = f" ({', '.join(extras)})" if extras else ""
         table.add_row(
             "LLM Usage",
             f"{usage['calls']} calls",
-            f"{prompt_t:,} in / {comp_t:,} out tokens{cache_note}",
+            f"{prompt_t:,} in / {comp_t:,} out tokens{extra_note}",
         )
     console.print(table)
 
@@ -876,6 +882,8 @@ def doctor(
         "image_available": cfg["image_available"],
         "concept_map_mode": "image-api" if cfg["image_available"] else "mermaid-auto",
         "proxy": cfg["proxy"] or None,
+        "disable_thinking": cfg["disable_thinking"],
+        "max_retries": cfg["max_retries"],
         "language": os.getenv("SKILL_ANYTHING_LANG", "auto"),
         "parsers": parsers,
     }
@@ -914,6 +922,8 @@ def doctor(
         else "[cyan]Mermaid diagram (text-only API auto-fallback)[/cyan]",
     )
     table.add_row("Output Language", str(report["language"]))
+    if cfg["disable_thinking"]:
+        table.add_row("Thinking Mode", "disabled (chat_template_kwargs.enable_thinking=false)")
     if cfg["proxy"]:
         table.add_row("Proxy", str(cfg["proxy"]))
     parser_summary = ", ".join(

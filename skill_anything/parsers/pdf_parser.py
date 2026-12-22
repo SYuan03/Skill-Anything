@@ -9,6 +9,7 @@ page-range sections so long documents are still chunked evenly.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,6 +20,16 @@ log = logging.getLogger(__name__)
 
 # Fallback: pages per section when no outline is available.
 PAGES_PER_FALLBACK_SECTION = 20
+
+# Standalone academic backmatter headings often omitted from LaTeX PDF outlines.
+_REFERENCES_HEADING_RE = re.compile(
+    r"^(?:\d+\.?\s+)?(?:references|bibliography|works\s+cited|literature\s+cited|参考文献)\s*$",
+    re.IGNORECASE,
+)
+_BACKMATTER_TITLE_RE = re.compile(
+    r"^(?:\d+\.?\s+|[a-z]\.?\s+)?(?:references|bibliography|works\s+cited|literature\s+cited|参考文献)\s*$",
+    re.IGNORECASE,
+)
 
 
 @dataclass
@@ -191,6 +202,16 @@ class PDFParser(BaseParser):
             sec_idx += 1
         return ranges
 
+    @staticmethod
+    def _find_references_split(text: str) -> int | None:
+        """Return character offset of a standalone References heading in *text*, if any."""
+        offset = 0
+        for line in text.splitlines(keepends=True):
+            if _REFERENCES_HEADING_RE.match(line.strip()):
+                return offset
+            offset += len(line)
+        return None
+
     def _build_sections(
         self,
         pages: list[tuple[int, str]],
@@ -199,40 +220,123 @@ class PDFParser(BaseParser):
     ) -> list[Section]:
         # page -> text lookup for quick range slicing
         page_text = dict(pages)
+        total_pages = max((p for p, _ in pages), default=0)
+        min_ref_page = max(2, int(total_pages * 0.3))
         sections: list[Section] = []
         chunk_idx = 0
 
-        for sec_idx, (title, start, end) in enumerate(ranges):
-            body_parts = [page_text[p] for p in range(start, end + 1) if p in page_text]
-            body = "\n\n".join(body_parts).strip()
-            if not body:
-                continue
+        def _append_section(
+            title: str,
+            page_slices: list[tuple[int, str]],
+            *,
+            is_backmatter: bool = False,
+        ) -> None:
+            nonlocal chunk_idx
+            non_empty = [(p, t.strip()) for p, t in page_slices if t.strip()]
+            if not non_empty:
+                return
 
-            section_id = f"sec-{sec_idx + 1:03d}"
+            # Concatenate pages while recording character spans so every chunk
+            # keeps its true page number instead of the section's start page.
+            parts: list[str] = []
+            page_spans: list[tuple[int, int, int]] = []
+            pos = 0
+            for p_num, p_body in non_empty:
+                if parts:
+                    pos += 2  # "\n\n" separator
+                start_pos = pos
+                parts.append(p_body)
+                pos += len(p_body)
+                page_spans.append((start_pos, pos, p_num))
+
+            body = "\n\n".join(parts)
+            start_page = non_empty[0][0]
+            end_page = non_empty[-1][0]
+            section_id = f"sec-{len(sections) + 1:03d}"
+
+            def _page_for_offset(char_pos: int) -> int:
+                for span_start, span_end, p_num in page_spans:
+                    if char_pos < span_end:
+                        return p_num
+                return end_page
+
             section_chunks: list[KnowledgeChunk] = []
+            search_cursor = 0
             for sub in self._split_into_chunks(body, max_chars=2000):
+                # Probe the chunk's midpoint so the 200-char overlap prefix from
+                # the previous page does not misattribute this chunk to the prior page.
+                mid = len(sub) // 2
+                probe = sub[mid : mid + 80] or sub[:80]
+                found = body.find(probe, search_cursor)
+                if found == -1:
+                    found = body.find(probe)
+                chunk_page = _page_for_offset(found if found >= 0 else search_cursor)
+                if found >= 0:
+                    search_cursor = max(search_cursor, found)
                 section_chunks.append(
                     KnowledgeChunk(
                         content=sub,
                         section=title,
                         section_id=section_id,
                         chunk_index=chunk_idx,
-                        source_page=start,
-                        metadata={"source": source, "page_range": f"{start}-{end}"},
+                        source_page=chunk_page,
+                        metadata={"source": source, "page_range": f"{start_page}-{end_page}"},
                     )
                 )
                 chunk_idx += 1
+
             if section_chunks:
+                sec_meta: dict[str, object] = {
+                    "source": source,
+                    "page_start": start_page,
+                    "page_end": end_page,
+                }
+                if is_backmatter or _BACKMATTER_TITLE_RE.match(title.strip()):
+                    sec_meta["is_backmatter"] = True
+                    sec_meta["backmatter_kind"] = "references"
                 sections.append(
                     Section(
                         id=section_id,
                         title=title,
                         chunks=section_chunks,
-                        metadata={
-                            "source": source,
-                            "page_start": start,
-                            "page_end": end,
-                        },
+                        metadata=sec_meta,
                     )
                 )
+
+        for title, start, end in ranges:
+            page_slices = [(p, page_text[p]) for p in range(start, end + 1) if p in page_text]
+            if not page_slices:
+                continue
+
+            if _BACKMATTER_TITLE_RE.match(title.strip()):
+                _append_section(title, page_slices, is_backmatter=True)
+                continue
+
+            # Detect an unbookmarked References/Bibliography tail inside a
+            # regular section (common in LaTeX arXiv papers where \section*{References}
+            # is omitted from the PDF outline).
+            main_slices: list[tuple[int, str]] = []
+            ref_slices: list[tuple[int, str]] = []
+            in_refs = False
+            for p_num, p_body in page_slices:
+                if in_refs:
+                    ref_slices.append((p_num, p_body))
+                    continue
+                if p_num >= min_ref_page:
+                    split_at = self._find_references_split(p_body)
+                    if split_at is not None:
+                        before = p_body[:split_at].strip()
+                        after = p_body[split_at:].strip()
+                        if before:
+                            main_slices.append((p_num, before))
+                        if after:
+                            ref_slices.append((p_num, after))
+                        in_refs = True
+                        continue
+                main_slices.append((p_num, p_body))
+
+            _append_section(title, main_slices, is_backmatter=False)
+            if ref_slices:
+                _append_section("References", ref_slices, is_backmatter=True)
+
         return sections

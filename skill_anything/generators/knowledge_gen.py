@@ -181,7 +181,7 @@ class KnowledgeGenerator:
 
         prompt_sections = split_sections_for_generation(source_sections, max_chars=6000)
         self.diagnostics["windows"] = len(prompt_sections)
-        output = self._generate_with_llm(prompt_sections)
+        output = self._generate_with_llm(prompt_sections, source_sections=source_sections)
         if not output.timeline:
             output.timeline = self._build_timeline_from_sections(source_sections)
         return output
@@ -190,7 +190,12 @@ class KnowledgeGenerator:
     # LLM path
     # ------------------------------------------------------------------
 
-    def _generate_with_llm(self, sections: list[Section]) -> KnowledgeOutput:
+    def _generate_with_llm(
+        self,
+        sections: list[Section],
+        *,
+        source_sections: list[Section] | None = None,
+    ) -> KnowledgeOutput:
         from skill_anything.llm import chat
 
         fast_model = resolve_fast_model(self.fast_model)
@@ -245,6 +250,7 @@ class KnowledgeGenerator:
         # Assemble detailed_notes deterministically + collect concepts/glossary.
         notes_parts: list[str] = []
         section_summaries: list[tuple[str, str]] = []
+        summaries_by_source: dict[str, list[str]] = {}
         concept_pool: list[str] = []
         glossary_pool: list[dict] = []
         citations: list[SourceCitation] = []
@@ -278,7 +284,11 @@ class KnowledgeGenerator:
             )
             notes_parts.append(f"## {section.title}\n\n{notes.strip()}\n\n{evidence_block}")
             citations.extend(verified)
-            section_summaries.append((section.title, summary.strip()))
+            clean_summary = summary.strip()
+            section_summaries.append((section.title, clean_summary))
+            if clean_summary:
+                src_id = str((section.metadata or {}).get("source_section_id") or section.id)
+                summaries_by_source.setdefault(src_id, []).append(clean_summary)
             raw_concepts = result.get("key_concepts", [])
             if isinstance(raw_concepts, list):
                 concept_pool.extend(
@@ -341,6 +351,11 @@ class KnowledgeGenerator:
             if reduced:
                 cache.put(reduce_key, reduced)
 
+        timeline_entries = self._build_timeline_from_sections(
+            source_sections or sections,
+            summaries_by_id=summaries_by_source,
+        )
+
         if not reduced:
             # Reduce failed — fall back to using map outputs only.
             output = KnowledgeOutput(
@@ -348,6 +363,7 @@ class KnowledgeGenerator:
                 detailed_notes=detailed_notes,
                 key_concepts=concept_pool[:15],
                 glossary=merged_glossary,
+                timeline=timeline_entries,
                 cheat_sheet="",
                 takeaways=[],
                 learning_path={},
@@ -370,6 +386,7 @@ class KnowledgeGenerator:
                 else concept_pool[:15]
             ),
             glossary=merged_glossary,
+            timeline=timeline_entries,
             cheat_sheet=str(reduced.get("cheat_sheet", "")),
             takeaways=(
                 [item for item in reduced_takeaways if isinstance(item, str)][:10]
@@ -435,21 +452,41 @@ class KnowledgeGenerator:
         return list(seen.values())
 
     @staticmethod
-    def _build_timeline_from_sections(sections: list[Section]) -> list[TimelineEntry]:
+    def _build_timeline_from_sections(
+        sections: list[Section],
+        *,
+        summaries_by_id: dict[str, list[str]] | None = None,
+    ) -> list[TimelineEntry]:
         entries: list[TimelineEntry] = []
         for s in sections:
             meta = s.metadata or {}
             if "page_start" in meta and "page_end" in meta:
-                position = f"pp.{meta['page_start']}-{meta['page_end']}"
+                p_start = meta["page_start"]
+                p_end = meta["page_end"]
+                position = f"p.{p_start}" if p_start == p_end else f"pp.{p_start}-{p_end}"
             elif "time_start" in meta:
                 position = str(meta["time_start"])
             elif "path" in meta:
                 position = str(meta["path"])
             else:
                 position = s.id
-            first_chunk = s.chunks[0].content if s.chunks else ""
-            sents = split_sentences(first_chunk, min_chars=4)
-            lead = sents[0][:120] if sents else first_chunk.strip()[:120]
+
+            lead = ""
+            llm_parts = (summaries_by_id or {}).get(s.id) or []
+            if llm_parts:
+                # Prefer the first concise sentence from each window summary so
+                # the outline stays localized and avoids raw PDF header/caption noise.
+                snippets: list[str] = []
+                for part in llm_parts[:2]:
+                    part_sents = split_sentences(part, min_chars=6)
+                    snippets.append((part_sents[0] if part_sents else part).strip())
+                joined = " ".join(snippets).strip()
+                lead = joined if len(joined) <= 180 else joined[:179].rstrip(" ,;，；、") + "…"
+
+            if not lead:
+                first_chunk = s.chunks[0].content if s.chunks else ""
+                sents = split_sentences(first_chunk, min_chars=4)
+                lead = sents[0][:120] if sents else first_chunk.strip()[:120]
             entries.append(
                 TimelineEntry(
                     position=position,
