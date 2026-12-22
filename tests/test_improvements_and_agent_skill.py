@@ -744,6 +744,10 @@ def test_agent_skill_v11_render_outputs_and_strict_quote_validation(tmp_path: Pa
     child_lint = SkillLinter().lint(str(child_skill))
     assert child_lint.ok, f"Child skill lint errors: {child_lint.errors}"
 
+    # Agensi guideline: keep every bundled script compact (< 20 KB).
+    for script_path in (AGENT_SKILL_DIR / "scripts").glob("*.py"):
+        assert script_path.stat().st_size < 20_000, f"{script_path.name} exceeds 20 KB"
+
 
 def test_live_demo_and_svg_assets_are_valid():
     live_demo = REPO_ROOT / "assets" / "live-demo" / "index.html"

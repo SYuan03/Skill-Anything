@@ -124,5 +124,6 @@ Ask one question or flashcard at a time, wait for the learner's response, show t
 - **`references/output-templates.md`** — Formatting standards for the 12-section Markdown guide and exported child `SKILL.md`.
 - **`scripts/extract_source.py`** — Local section extractor for Markdown/text, `.srt`/`.vtt`, PDFs, code repos, and `SKILL.md` directories.
 - **`scripts/validate_pack.py`** — Deterministic schema validator & strict verbatim-quote grounding auditor.
-- **`scripts/render_outputs.py`** — Zero-dependency renderer for `.md` study guide, single-file interactive HTML site, Anki `.tsv`, and child `SKILL.md`.
+- **`scripts/render_outputs.py`** — Zero-dependency renderer for `.md` study guide, single-file interactive HTML site (using `assets/site-template.html`), Anki `.tsv`, and child `SKILL.md`.
+- **`assets/site-template.html`** — Offline single-file interactive HTML template used by `scripts/render_outputs.py`.
 - **`scripts/study_session.py`** — SM-2 spaced-repetition flashcard scheduler and quiz grader (CLI + agent JSON mode).
