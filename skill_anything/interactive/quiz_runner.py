@@ -130,7 +130,9 @@ class QuizRunner:
 
         self.total += 1
 
-        is_open = q.question_type in (QuestionType.SHORT_ANSWER, QuestionType.COMPARISON, QuestionType.SCENARIO)
+        is_open = q.question_type in (QuestionType.SHORT_ANSWER, QuestionType.COMPARISON) or (
+            q.question_type == QuestionType.SCENARIO and not q.options
+        )
         skipped = is_open and user_input.lower() == "s"
 
         if is_open and not skipped:
@@ -176,7 +178,12 @@ class QuizRunner:
 
         if len(user) == 1 and q.options:
             for opt in q.options:
-                if opt.upper().startswith(user + ".") or opt.upper().startswith(user + " "):
+                upper_opt = opt.strip().upper()
+                if (
+                    upper_opt.startswith(user + ".")
+                    or upper_opt.startswith(user + ")")
+                    or upper_opt.startswith(user + " ")
+                ):
                     return opt.strip() == answer.strip()
 
         if q.question_type == QuestionType.TRUE_FALSE:

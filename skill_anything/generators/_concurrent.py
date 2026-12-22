@@ -44,6 +44,9 @@ def resolve_fast_model(override: str | None = None) -> str:
     SKILL_ANYTHING_MODEL env -> 'gpt-4o'. v0.3 introduces the two-tier
     convention so users can route cheap per-section work to a smaller model.
     """
+    from skill_anything.llm import _ensure_env
+
+    _ensure_env()
     return (
         override
         or os.getenv("SKILL_ANYTHING_MODEL_FAST")
@@ -54,6 +57,9 @@ def resolve_fast_model(override: str | None = None) -> str:
 
 def resolve_smart_model(override: str | None = None) -> str:
     """Pick the 'smart' model for the global reduce step. See resolve_fast_model."""
+    from skill_anything.llm import _ensure_env
+
+    _ensure_env()
     return (
         override
         or os.getenv("SKILL_ANYTHING_MODEL_SMART")
@@ -226,8 +232,15 @@ def map_llm(
                     progress_ctx.update(task_id, advance=1)
 
     if progress_ctx is not None:
-        with progress_ctx:
-            execute()
+        try:
+            with progress_ctx:
+                execute()
+        except Exception as e:
+            if type(e).__name__ == "LiveError":
+                progress_ctx = None
+                execute()
+            else:
+                raise
     else:
         execute()
 

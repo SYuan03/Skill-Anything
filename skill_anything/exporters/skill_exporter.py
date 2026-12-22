@@ -20,10 +20,24 @@ Produces a directory compatible with Claude Code, Cursor, and Codex skill format
 from __future__ import annotations
 
 import shutil
+import zipfile
 from pathlib import Path
 from typing import Any
 
 from skill_anything.models import SkillPack, slugify
+
+_EXCLUDED_PACKAGE_NAMES = {
+    ".DS_Store",
+    "Thumbs.db",
+    ".env",
+    ".git",
+    "__pycache__",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".mypy_cache",
+    "node_modules",
+}
+_EXCLUDED_PACKAGE_SUFFIXES = {".pyc", ".pyo"}
 
 
 class SkillExporter:
@@ -51,9 +65,18 @@ class SkillExporter:
         for d in (refs_dir, assets_dir, scripts_dir):
             d.mkdir(exist_ok=True)
 
+        # Copy concept map if available
+        has_concept_map = False
+        if concept_map_src:
+            src = Path(concept_map_src)
+            if src.exists():
+                shutil.copy2(src, assets_dir / "concept-map.png")
+                has_concept_map = True
+
         # SKILL.md
         (skill_dir / "SKILL.md").write_text(
-            self._render_skill_md(pack), encoding="utf-8",
+            self._render_skill_md(pack, has_concept_map=has_concept_map),
+            encoding="utf-8",
         )
 
         # references/
@@ -75,12 +98,6 @@ class SkillExporter:
         self._write_yaml_asset(assets_dir / "flashcards.yaml", self._flashcard_data(pack))
         self._write_yaml_asset(assets_dir / "exercises.yaml", self._exercise_data(pack))
 
-        # Copy concept map if available
-        if concept_map_src:
-            src = Path(concept_map_src)
-            if src.exists():
-                shutil.copy2(src, assets_dir / "concept-map.png")
-
         # scripts/quiz.py
         (scripts_dir / "quiz.py").write_text(
             self._render_quiz_script(slug), encoding="utf-8",
@@ -93,11 +110,44 @@ class SkillExporter:
 
         return skill_dir
 
+    @staticmethod
+    def package_zip(
+        skill_dir: str | Path,
+        output_zip: str | Path | None = None,
+    ) -> Path:
+        """Package a SKILL.md directory into a clean, marketplace-ready .zip archive.
+
+        Places files under ``<skill-dir-name>/...`` and strips OS/build clutter
+        (.DS_Store, __pycache__, *.pyc, .env, .git, node_modules).
+        """
+        root = Path(skill_dir).resolve()
+        if root.is_file() and root.name == "SKILL.md":
+            root = root.parent
+        if not root.is_dir() or not (root / "SKILL.md").exists():
+            raise FileNotFoundError(f"SKILL.md not found in directory: {skill_dir}")
+
+        zip_path = Path(output_zip) if output_zip is not None else root.parent / f"{root.name}.zip"
+        zip_path.parent.mkdir(parents=True, exist_ok=True)
+
+        with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for item in sorted(root.rglob("*")):
+                if item.is_dir():
+                    continue
+                rel = item.relative_to(root)
+                if any(part in _EXCLUDED_PACKAGE_NAMES for part in rel.parts):
+                    continue
+                if item.suffix.lower() in _EXCLUDED_PACKAGE_SUFFIXES:
+                    continue
+                arcname = Path(root.name) / rel
+                zf.write(item, arcname=arcname.as_posix())
+
+        return zip_path
+
     # ------------------------------------------------------------------
     # SKILL.md
     # ------------------------------------------------------------------
 
-    def _render_skill_md(self, pack: SkillPack) -> str:
+    def _render_skill_md(self, pack: SkillPack, *, has_concept_map: bool = False) -> str:
         slug = slugify(pack.title)
         description = self._build_description(pack)
         lines: list[str] = []
@@ -149,34 +199,51 @@ class SkillExporter:
         # Interactive resources
         lines.append("## Interactive Resources")
         lines.append("")
-        lines.append("Run the built-in quiz to test knowledge:")
+        lines.append("Run the built-in quiz from the skill directory to test knowledge:")
         lines.append("")
         lines.append("```bash")
-        lines.append("python ${CLAUDE_SKILL_DIR}/scripts/quiz.py")
+        lines.append("python scripts/quiz.py")
         lines.append("```")
         lines.append("")
 
         # Additional Resources
-        lines.append("## Additional Resources")
-        lines.append("")
-        lines.append("### Reference Files")
-        lines.append("")
+        ref_lines: list[str] = []
         if pack.detailed_notes:
-            lines.append("- **`references/detailed-notes.md`** — Comprehensive structured notes")
+            ref_lines.append("- **`references/detailed-notes.md`** — Comprehensive structured notes")
         if pack.glossary:
-            lines.append("- **`references/glossary.md`** — Domain terms and definitions")
+            ref_lines.append("- **`references/glossary.md`** — Domain terms and definitions")
         if pack.learning_path:
-            lines.append("- **`references/learning-path.md`** — Prerequisites, next steps, and recommended resources")
-        lines.append("")
-        lines.append("### Data Assets")
-        lines.append("")
+            ref_lines.append("- **`references/learning-path.md`** — Prerequisites, next steps, and recommended resources")
+
+        asset_lines: list[str] = []
         if pack.quiz_questions:
-            lines.append(f"- **`assets/quiz.yaml`** — {len(pack.quiz_questions)} quiz questions (6 types, 3 difficulty levels)")
+            asset_lines.append(
+                f"- **`assets/quiz.yaml`** — {len(pack.quiz_questions)} quiz questions (6 types, 3 difficulty levels)"
+            )
         if pack.flashcards:
-            lines.append(f"- **`assets/flashcards.yaml`** — {len(pack.flashcards)} spaced-repetition flashcards")
+            asset_lines.append(
+                f"- **`assets/flashcards.yaml`** — {len(pack.flashcards)} spaced-repetition flashcards"
+            )
         if pack.practice_exercises:
-            lines.append(f"- **`assets/exercises.yaml`** — {len(pack.practice_exercises)} hands-on practice exercises")
-        lines.append("")
+            asset_lines.append(
+                f"- **`assets/exercises.yaml`** — {len(pack.practice_exercises)} hands-on practice exercises"
+            )
+        if has_concept_map:
+            asset_lines.append("- **`assets/concept-map.png`** — Visual concept map diagram")
+
+        if ref_lines or asset_lines:
+            lines.append("## Additional Resources")
+            lines.append("")
+            if ref_lines:
+                lines.append("### Reference Files")
+                lines.append("")
+                lines.extend(ref_lines)
+                lines.append("")
+            if asset_lines:
+                lines.append("### Data Assets")
+                lines.append("")
+                lines.extend(asset_lines)
+                lines.append("")
 
         return "\n".join(lines)
 
@@ -186,18 +253,23 @@ class SkillExporter:
         for concept in pack.key_concepts[:5]:
             # Take the concept name (before colon if present)
             name = concept.split(":")[0].strip().strip("*").strip()
+            name = " ".join(name.split())
             if name:
                 triggers.append(f'"{name.lower()}"')
 
         trigger_str = ", ".join(triggers) if triggers else f'"{pack.title.lower()}"'
-        topic = pack.title.lower()
+        topic = " ".join(pack.title.lower().split())
 
-        return (
-            f'This exported skill should be used when the user asks about {trigger_str}, '
-            f'or discusses {topic}. It is derived from a structured study pack and provides '
-            f'key concepts, study notes, quiz questions, flashcards, and practice exercises '
-            f'generated from source material.'
+        desc = (
+            f"This exported skill should be used when the user asks about {trigger_str}, "
+            f"or discusses {topic}. It is derived from a structured study pack and provides "
+            f"key concepts, study notes, quiz questions, flashcards, and practice exercises "
+            f"generated from source material."
         )
+        # Agent Skills / Agensi specification caps description at 1024 characters.
+        if len(desc) > 1024:
+            desc = desc[:1021].rstrip() + "..."
+        return desc
 
     # ------------------------------------------------------------------
     # Reference files
@@ -209,12 +281,15 @@ class SkillExporter:
         return "\n".join(lines)
 
     def _render_glossary(self, pack: SkillPack) -> str:
+        def _esc(val: str) -> str:
+            return val.replace("|", "\\|").replace("\n", " ").strip()
+
         lines = [f"# {pack.title} — Glossary", ""]
         lines.append("| Term | Definition | Related Terms |")
         lines.append("|:-----|:-----------|:-------------|")
         for g in pack.glossary:
             related = ", ".join(g.related_terms) if g.related_terms else "—"
-            lines.append(f"| **{g.term}** | {g.definition} | {related} |")
+            lines.append(f"| **{_esc(g.term)}** | {_esc(g.definition)} | {_esc(related)} |")
         lines.append("")
         return "\n".join(lines)
 
@@ -265,8 +340,8 @@ class SkillExporter:
 
     @staticmethod
     def _render_quiz_script(slug: str) -> str:
-        return f'''#!/usr/bin/env python3
-"""Standalone quiz runner for the {slug} skill.
+        template = '''#!/usr/bin/env python3
+"""Standalone quiz runner for the __SLUG__ skill.
 
 Usage:
     python quiz.py                    # run all questions
@@ -276,7 +351,6 @@ Usage:
 
 import argparse
 import random
-import sys
 from pathlib import Path
 
 import yaml
@@ -285,6 +359,9 @@ import yaml
 def load_questions(path: Path | None = None):
     if path is None:
         path = Path(__file__).parent.parent / "assets" / "quiz.yaml"
+    if not path.exists():
+        print(f"No quiz file found at {path}.")
+        return []
     with open(path, encoding="utf-8") as f:
         return yaml.safe_load(f) or []
 
@@ -306,28 +383,30 @@ def run_quiz(questions, count=None, difficulty=None, shuffle=True):
     for i, q in enumerate(questions, 1):
         q_type = q.get("type", "short_answer")
         diff = q.get("difficulty", "medium")
-        print(f"\\n--- Q{{i}}/{{total}} ---  {{diff.upper()}}  ({{q_type}})")
-        print(f"\\n  {{q[\\'question\\']}}")
+        print(f"\\n--- Q{i}/{total} ---  {diff.upper()}  ({q_type})")
+        print(f"\\n  {q['question']}")
 
         if q.get("options"):
             for opt in q["options"]:
-                print(f"    {{opt}}")
+                print(f"    {opt}")
 
-        user_answer = input("\\n  Answer > ").strip()
-        print(f"\\n  Correct answer: {{q.get(\\'answer\\', \\'N/A\\')}}")
+        input("\\n  Answer > ").strip()
+        print(f"\\n  Correct answer: {q.get('answer', 'N/A')}")
         if q.get("explanation"):
-            print(f"  Explanation: {{q[\\'explanation\\']}}")
+            print(f"  Explanation: {q['explanation']}")
 
         correct = input("  Did you get it right? (y/n) > ").strip().lower()
         if correct == "y":
             score += 1
 
     pct = (score / total) * 100 if total else 0
-    grade = "A+" if pct >= 97 else "A" if pct >= 93 else "A-" if pct >= 90 else \\
-            "B+" if pct >= 87 else "B" if pct >= 83 else "B-" if pct >= 80 else \\
-            "C+" if pct >= 77 else "C" if pct >= 73 else "C-" if pct >= 70 else \\
-            "D" if pct >= 60 else "F"
-    print(f"\\n  Score: {{score}}/{{total}} ({{pct:.0f}}%)  Grade: {{grade}}")
+    grade = (
+        "A+" if pct >= 97 else "A" if pct >= 93 else "A-" if pct >= 90 else
+        "B+" if pct >= 87 else "B" if pct >= 83 else "B-" if pct >= 80 else
+        "C+" if pct >= 77 else "C" if pct >= 73 else "C-" if pct >= 70 else
+        "D" if pct >= 60 else "F"
+    )
+    print(f"\\n  Score: {score}/{total} ({pct:.0f}%)  Grade: {grade}")
 
 
 def main():
@@ -346,3 +425,4 @@ def main():
 if __name__ == "__main__":
     main()
 '''
+        return template.replace("__SLUG__", slug)

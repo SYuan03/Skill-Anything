@@ -165,12 +165,14 @@ class KnowledgeGenerator:
         try:
             from skill_anything.llm import is_available
 
-            if not is_available():
-                output = self._generate_offline(chunks)
-                self.diagnostics.update(mode="offline", accepted=len(output.citations))
-                return output
+            llm_ok = is_available()
         except ImportError:
+            llm_ok = False
+
+        if not llm_ok:
             output = self._generate_offline(chunks)
+            if not output.timeline:
+                output.timeline = self._build_timeline_from_sections(source_sections)
             self.diagnostics.update(mode="offline", accepted=len(output.citations))
             return output
 
@@ -310,16 +312,19 @@ class KnowledgeGenerator:
         if reduce_cached is not None:
             reduced = reduce_cached
         else:
-            # The reduce call still goes through the regular chat() (not
-            # wrapped in map_llm) — but we use the same on-disk cache for
-            # idempotency on rerun.
-            raw = chat(
-                [{"role": "user", "content": reduce_prompt}],
-                temperature=0.2,
-                max_tokens=4096,
-                model=smart_model,
-            )
-            reduced = self._parse_json_object(raw) if raw else None
+            # The reduce call still goes through chat() with the smart model,
+            # cached on disk for idempotency and guarded against transient API errors.
+            reduced = None
+            try:
+                raw = chat(
+                    [{"role": "user", "content": reduce_prompt}],
+                    temperature=0.2,
+                    max_tokens=4096,
+                    model=smart_model,
+                )
+                reduced = self._parse_json_object(raw) if raw else None
+            except Exception as e:
+                log.warning("Knowledge reduce step failed (%s); falling back to map outputs", e)
             if reduced:
                 cache.put(reduce_key, reduced)
 

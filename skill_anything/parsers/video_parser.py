@@ -94,22 +94,36 @@ class VideoParser(BaseParser):
     def _try_yt_dlp(url: str) -> list[tuple[str, str]] | None:
         try:
             import subprocess
+            import tempfile
 
-            result = subprocess.run(
-                ["yt-dlp", "--write-auto-sub", "--skip-download", "--sub-format", "vtt",
-                 "--sub-langs", "zh,en", "-o", "/tmp/sa_video_sub", url],
-                capture_output=True, text=True, timeout=60,
-            )
-            if result.returncode != 0:
-                return None
+            with tempfile.TemporaryDirectory(prefix="sa_video_sub_") as tmpdir:
+                out_template = str(Path(tmpdir) / "sub")
+                result = subprocess.run(
+                    [
+                        "yt-dlp",
+                        "--write-auto-sub",
+                        "--skip-download",
+                        "--sub-format",
+                        "vtt",
+                        "--sub-langs",
+                        "zh,en",
+                        "-o",
+                        out_template,
+                        url,
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                )
+                if result.returncode != 0:
+                    return None
 
-            for ext in [".zh.vtt", ".en.vtt", ".vtt"]:
-                sub_path = Path(f"/tmp/sa_video_sub{ext}")
-                if sub_path.exists():
-                    text = sub_path.read_text(encoding="utf-8")
-                    segments = VideoParser._parse_vtt_text(text)
-                    sub_path.unlink(missing_ok=True)
-                    return segments if segments else None
+                for ext in [".zh.vtt", ".en.vtt", ".vtt"]:
+                    sub_path = Path(f"{out_template}{ext}")
+                    if sub_path.exists():
+                        text = sub_path.read_text(encoding="utf-8")
+                        segments = VideoParser._parse_vtt_text(text)
+                        return segments if segments else None
 
         except (ImportError, FileNotFoundError, subprocess.TimeoutExpired):
             return None
@@ -158,7 +172,7 @@ class VideoParser(BaseParser):
             if len(lines) < 3:
                 continue
             time_match = re.match(r"(\d{2}:\d{2}:\d{2})", lines[1])
-            timestamp = time_match.group(1)[:5] if time_match else "00:00"
+            timestamp = time_match.group(1) if time_match else "00:00:00"
             content = " ".join(lines[2:]).strip()
             content = re.sub(r"<[^>]+>", "", content)
             if content:
@@ -172,7 +186,7 @@ class VideoParser(BaseParser):
         i = 0
         while i < len(lines):
             if "-->" in lines[i]:
-                time_match = re.match(r"(\d{2}:\d{2})", lines[i])
+                time_match = re.match(r"(\d{2}:\d{2}(?::\d{2})?)", lines[i].strip())
                 timestamp = time_match.group(1) if time_match else "00:00"
                 content_lines = []
                 i += 1

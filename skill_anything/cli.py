@@ -15,6 +15,7 @@ from rich.tree import Tree
 
 from skill_anything import __version__
 from skill_anything.engine import Engine
+from skill_anything.exporters.skill_exporter import SkillExporter
 from skill_anything.linting import SkillLinter
 from skill_anything.models import SkillPack, slugify
 from skill_anything.validation import audit_pack
@@ -266,13 +267,12 @@ def pdf(
 ) -> None:
     """[bold cyan]PDF -> Study Pack[/bold cyan] Extract knowledge from a PDF and generate a full learning pack."""
     _show_banner()
-    console.print(f"[bold]Parsing PDF:[/bold] [cyan]{path}[/cyan]\n")
+    console.print(f"[bold]Parsing PDF:[/bold] [cyan]{path}[/cyan]")
+    console.print("[dim]Extracting -> Notes -> Quiz -> Flashcards -> Exercises...[/dim]\n")
     try:
-        with Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}"), console=console) as progress:
-            progress.add_task("Extracting -> Notes -> Quiz -> Flashcards -> Exercises...", total=None)
-            engine = _make_engine(output, concurrency, no_cache)
-            pack = engine.from_pdf(path, title=title)
-            engine.write(pack, output, format=format)
+        engine = _make_engine(output, concurrency, no_cache)
+        pack = engine.from_pdf(path, title=title)
+        engine.write(pack, output, format=format)
         _show_result(pack, Path(output), format=format)
     except typer.Exit:
         raise
@@ -293,13 +293,12 @@ def video(
 ) -> None:
     """[bold cyan]Video -> Study Pack[/bold cyan] Extract knowledge from a video and generate a full learning pack."""
     _show_banner()
-    console.print(f"[bold]Parsing video:[/bold] [cyan]{source}[/cyan]\n")
+    console.print(f"[bold]Parsing video:[/bold] [cyan]{source}[/cyan]")
+    console.print("[dim]Transcript -> Notes -> Quiz -> Flashcards -> Exercises...[/dim]\n")
     try:
-        with Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}"), console=console) as progress:
-            progress.add_task("Transcript -> Notes -> Quiz -> Flashcards -> Exercises...", total=None)
-            engine = _make_engine(output, concurrency, no_cache)
-            pack = engine.from_video(source, title=title)
-            engine.write(pack, output, format=format)
+        engine = _make_engine(output, concurrency, no_cache)
+        pack = engine.from_video(source, title=title)
+        engine.write(pack, output, format=format)
         _show_result(pack, Path(output), format=format)
     except typer.Exit:
         raise
@@ -320,13 +319,12 @@ def web(
 ) -> None:
     """[bold cyan]Web -> Study Pack[/bold cyan] Extract knowledge from a webpage and generate a full learning pack."""
     _show_banner()
-    console.print(f"[bold]Fetching:[/bold] [cyan]{url}[/cyan]\n")
+    console.print(f"[bold]Fetching:[/bold] [cyan]{url}[/cyan]")
+    console.print("[dim]Scraping -> Notes -> Quiz -> Flashcards -> Exercises...[/dim]\n")
     try:
-        with Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}"), console=console) as progress:
-            progress.add_task("Scraping -> Notes -> Quiz -> Flashcards -> Exercises...", total=None)
-            engine = _make_engine(output, concurrency, no_cache)
-            pack = engine.from_web(url, title=title)
-            engine.write(pack, output, format=format)
+        engine = _make_engine(output, concurrency, no_cache)
+        pack = engine.from_web(url, title=title)
+        engine.write(pack, output, format=format)
         _show_result(pack, Path(output), format=format)
     except typer.Exit:
         raise
@@ -347,13 +345,12 @@ def text(
 ) -> None:
     """[bold cyan]Text -> Study Pack[/bold cyan] Generate a full learning pack from text or Markdown."""
     _show_banner()
-    console.print(f"[bold]Parsing text:[/bold] [cyan]{source[:80]}[/cyan]\n")
+    console.print(f"[bold]Parsing text:[/bold] [cyan]{source[:80]}[/cyan]")
+    console.print("[dim]Extracting -> Notes -> Quiz -> Flashcards -> Exercises...[/dim]\n")
     try:
-        with Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}"), console=console) as progress:
-            progress.add_task("Extracting -> Notes -> Quiz -> Flashcards -> Exercises...", total=None)
-            engine = _make_engine(output, concurrency, no_cache)
-            pack = engine.from_text(source, title=title)
-            engine.write(pack, output, format=format)
+        engine = _make_engine(output, concurrency, no_cache)
+        pack = engine.from_text(source, title=title)
+        engine.write(pack, output, format=format)
         _show_result(pack, Path(output), format=format)
     except typer.Exit:
         raise
@@ -374,13 +371,12 @@ def audio(
 ) -> None:
     """[bold cyan]Audio -> Study Pack[/bold cyan] Transcribe audio and generate a full learning pack."""
     _show_banner()
-    console.print(f"[bold]Transcribing audio:[/bold] [cyan]{path}[/cyan]\n")
+    console.print(f"[bold]Transcribing audio:[/bold] [cyan]{path}[/cyan]")
+    console.print("[dim]Transcribing -> Notes -> Quiz -> Flashcards -> Exercises...[/dim]\n")
     try:
-        with Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}"), console=console) as progress:
-            progress.add_task("Transcribing -> Notes -> Quiz -> Flashcards -> Exercises...", total=None)
-            engine = _make_engine(output, concurrency, no_cache)
-            pack = engine.from_audio(path, title=title)
-            engine.write(pack, output, format=format)
+        engine = _make_engine(output, concurrency, no_cache)
+        pack = engine.from_audio(path, title=title)
+        engine.write(pack, output, format=format)
         _show_result(pack, Path(output), format=format)
     except typer.Exit:
         raise
@@ -404,13 +400,12 @@ def auto(
 ) -> None:
     """[bold green]Auto -> Pack[/bold green] Auto-detect source type and generate a full learning pack."""
     _show_banner()
-    console.print(f"[bold]Auto-detecting:[/bold] [cyan]{source[:80]}[/cyan]\n")
+    console.print(f"[bold]Auto-detecting:[/bold] [cyan]{source[:80]}[/cyan]")
+    console.print("[dim]Detecting -> Extracting -> Generating study pack...[/dim]\n")
     try:
-        with Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}"), console=console) as progress:
-            progress.add_task("Detecting -> Extracting -> Generating study pack...", total=None)
-            engine = _make_engine(output, concurrency, no_cache)
-            pack = engine.from_source(source, title=title)
-            engine.write(pack, output, format=format)
+        engine = _make_engine(output, concurrency, no_cache)
+        pack = engine.from_source(source, title=title)
+        engine.write(pack, output, format=format)
         _show_result(pack, Path(output), format=format)
     except typer.Exit:
         raise
@@ -431,13 +426,12 @@ def repo(
 ) -> None:
     """[bold cyan]Repo -> Study Pack[/bold cyan] Extract onboarding knowledge from a code repository."""
     _show_banner()
-    console.print(f"[bold]Scanning repository:[/bold] [cyan]{source}[/cyan]\n")
+    console.print(f"[bold]Scanning repository:[/bold] [cyan]{source}[/cyan]")
+    console.print("[dim]Docs-first scan -> Notes -> Quiz -> Flashcards -> Exercises...[/dim]\n")
     try:
-        with Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}"), console=console) as progress:
-            progress.add_task("Docs-first scan -> Notes -> Quiz -> Flashcards -> Exercises...", total=None)
-            engine = _make_engine(output, concurrency, no_cache)
-            pack = engine.from_repo(source, title=title)
-            engine.write(pack, output, format=format)
+        engine = _make_engine(output, concurrency, no_cache)
+        pack = engine.from_repo(source, title=title)
+        engine.write(pack, output, format=format)
         _show_result(pack, Path(output), format=format)
     except typer.Exit:
         raise
@@ -503,6 +497,57 @@ def lint(
     raise typer.Exit(1)
 
 
+@app.command()
+def package(
+    source: str = typer.Argument(..., help="Path to a skill directory or SKILL.md file"),
+    output: Optional[str] = typer.Option(
+        None,
+        "--output",
+        "-o",
+        help="Destination .zip file path (defaults to <skill-dir>.zip)",
+    ),
+    skip_lint: bool = typer.Option(
+        False, "--skip-lint", help="Package without running SkillLinter first"
+    ),
+) -> None:
+    """[bold yellow]Package[/bold yellow] Lint and zip a SKILL.md directory for Agensi or other agent marketplaces."""
+    _show_banner()
+    console.print(f"[bold]Packaging skill:[/bold] [cyan]{source}[/cyan]\n")
+    try:
+        if not skip_lint:
+            result = SkillLinter().lint(source)
+            if result.errors:
+                error_table = Table(title="Blocking Lint Errors", border_style="red")
+                error_table.add_column("Path", style="bold red")
+                error_table.add_column("Message")
+                for issue in result.errors:
+                    error_table.add_row(issue.path or "-", issue.message)
+                console.print(error_table)
+                raise typer.Exit(1)
+            if result.warnings:
+                warning_table = Table(title="Warnings", border_style="yellow")
+                warning_table.add_column("Path", style="bold yellow")
+                warning_table.add_column("Message")
+                for issue in result.warnings:
+                    warning_table.add_row(issue.path or "-", issue.message)
+                console.print(warning_table)
+
+        zip_path = SkillExporter.package_zip(source, output_zip=output)
+        console.print(
+            Panel(
+                f"[bold green]Skill archive ready![/bold green]\n\n"
+                f"[bold]Archive:[/bold] [cyan]{zip_path}[/cyan]\n"
+                f"[dim]Upload directly to Agensi (https://www.agensi.io/sell) or unzip into ~/.claude/skills/[/dim]",
+                title="Package",
+                border_style="green",
+            )
+        )
+    except typer.Exit:
+        raise
+    except Exception as e:
+        _handle_error(e)
+
+
 # ======================================================================
 # Interactive modes
 # ======================================================================
@@ -515,9 +560,14 @@ def quiz(
     no_shuffle: bool = typer.Option(False, "--no-shuffle", help="Keep original question order"),
 ) -> None:
     """[bold green]Quiz[/bold green] Interactive knowledge quiz (6 question types)."""
-    from skill_anything.interactive.quiz_runner import QuizRunner
-    pack = Engine.load(path)
-    QuizRunner(pack).run(count=count, shuffle=not no_shuffle, difficulty=difficulty)
+    try:
+        from skill_anything.interactive.quiz_runner import QuizRunner
+        pack = Engine.load(path)
+        QuizRunner(pack).run(count=count, shuffle=not no_shuffle, difficulty=difficulty)
+    except typer.Exit:
+        raise
+    except Exception as e:
+        _handle_error(e)
 
 
 @app.command()
@@ -527,9 +577,14 @@ def review(
     no_shuffle: bool = typer.Option(False, "--no-shuffle", help="Keep original card order"),
 ) -> None:
     """[bold magenta]Review[/bold magenta] Flashcard review with multi-round repetition."""
-    from skill_anything.interactive.review_runner import ReviewRunner
-    pack = Engine.load(path)
-    ReviewRunner(pack).run(count=count, shuffle=not no_shuffle)
+    try:
+        from skill_anything.interactive.review_runner import ReviewRunner
+        pack = Engine.load(path)
+        ReviewRunner(pack).run(count=count, shuffle=not no_shuffle)
+    except typer.Exit:
+        raise
+    except Exception as e:
+        _handle_error(e)
 
 
 # ======================================================================
@@ -673,7 +728,10 @@ def info(
     json_output: bool = typer.Option(False, "--json", "-j", help="Output as JSON"),
 ) -> None:
     """[bold yellow]Info[/bold yellow] View generated pack details."""
-    pack = Engine.load(path)
+    try:
+        pack = Engine.load(path)
+    except Exception as e:
+        _handle_error(e)
     if json_output:
         rprint(json.dumps(pack.to_dict(), indent=2, ensure_ascii=False))
         return

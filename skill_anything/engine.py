@@ -51,7 +51,13 @@ class Engine:
                 concurrency = 6
         self.concurrency = max(1, concurrency)
         self.cache_enabled = cache_enabled
-        self.cache_dir = Path(cache_dir) if cache_dir is not None else Path("./output/.skill-anything")
+        env_cache = os.getenv("SKILL_ANYTHING_CACHE_DIR")
+        if cache_dir is not None:
+            self.cache_dir = Path(cache_dir)
+        elif env_cache:
+            self.cache_dir = Path(env_cache)
+        else:
+            self.cache_dir = Path("./output/.skill-anything")
         # Generators are created per-call inside _build so we can wire the
         # output-specific cache directory in.
         self.visual_gen = VisualGenerator()
@@ -491,12 +497,15 @@ class Engine:
         if concept_map:
             lines.extend(["## Concept Map", "", f"![Concept Map]({concept_map})", "", "---", ""])
 
+        def _esc(val: str) -> str:
+            return val.replace("|", "\\|").replace("\n", " ").strip()
+
         if pack.timeline:
             lines.extend(
                 ["## Outline", "", "| Position | Topic | Summary |", "|:---------|:------|:--------|"]
             )
             for t in pack.timeline:
-                lines.append(f"| `{t.position}` | **{t.title}** | {t.summary} |")
+                lines.append(f"| `{_esc(t.position)}` | **{_esc(t.title)}** | {_esc(t.summary)} |")
             lines.extend(["", "---", ""])
 
         if pack.detailed_notes:
@@ -514,7 +523,7 @@ class Engine:
             )
             for g in pack.glossary:
                 related = ", ".join(g.related_terms) if g.related_terms else "-"
-                lines.append(f"| **{g.term}** | {g.definition} | {related} |")
+                lines.append(f"| **{_esc(g.term)}** | {_esc(g.definition)} | {_esc(related)} |")
             lines.extend(["", "---", ""])
 
         if pack.cheat_sheet:

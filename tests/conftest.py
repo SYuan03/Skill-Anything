@@ -1,7 +1,10 @@
 """Shared test fixtures for Skill-Anything."""
 
+from pathlib import Path
+
 import pytest
 
+from skill_anything import llm as llm_module
 from skill_anything.models import (
     Difficulty,
     Flashcard,
@@ -15,6 +18,25 @@ from skill_anything.models import (
     SourceType,
     TimelineEntry,
 )
+
+
+@pytest.fixture(autouse=True)
+def isolate_llm_and_cache(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Prevent unit tests from loading local .env API keys or polluting ./output/."""
+    for var in (
+        "SKILL_ANYTHING_API_KEY",
+        "OPENAI_API_KEY",
+        "SKILL_ANYTHING_API_BASE",
+        "OPENAI_API_BASE",
+        "SKILL_ANYTHING_MODEL",
+        "SKILL_ANYTHING_MODEL_FAST",
+        "SKILL_ANYTHING_MODEL_SMART",
+        "SKILL_ANYTHING_IMAGE_API_BASE",
+        "SKILL_ANYTHING_IMAGE_MODEL",
+    ):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("SKILL_ANYTHING_CACHE_DIR", str(tmp_path / ".skill-anything-cache"))
+    monkeypatch.setattr(llm_module, "_env_loaded", True)
 
 
 @pytest.fixture

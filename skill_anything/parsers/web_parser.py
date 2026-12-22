@@ -66,9 +66,10 @@ class WebParser(BaseParser):
         paragraphs = []
         for elem in article.find_all(["p", "h1", "h2", "h3", "h4", "li", "blockquote", "pre"]):
             text = elem.get_text(strip=True)
-            if len(text) > 20:
-                if elem.name.startswith("h"):
-                    text = f"\n## {text}\n"
+            if elem.name.startswith("h"):
+                if text:
+                    paragraphs.append(f"\n## {text}\n")
+            elif len(text) > 20:
                 paragraphs.append(text)
 
         return title, "\n\n".join(paragraphs)

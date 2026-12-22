@@ -581,6 +581,23 @@ cp -r output/my-skill/ .claude/skills/
 
 The generated `SKILL.md` follows the standard format with YAML frontmatter (`name`, `description`, `version`) and uses progressive disclosure: compact core knowledge in `SKILL.md`, detailed references and structured assets alongside it.
 
+### Use Skill-Anything Itself as an Agent Skill (Claude Code / Codex / Cursor / Agensi)
+
+Skill-Anything also ships as a ready-to-install **Agent Skill** at [`skills/skill-anything/`](skills/skill-anything/SKILL.md), so users can run the entire study-pack workflow **straight from their AI agent without configuring personal API keys**:
+
+- **Zero-key core workflow**: The host agent executes the section-aware map-reduce synthesis, using bundled local scripts for source extraction (`scripts/extract_source.py`), SM-2 spaced-repetition review & quiz grading (`scripts/study_session.py`), and validation (`scripts/validate_pack.py`).
+- **Agensi hosted tools integration** (optional): When connected to [Agensi](https://www.agensi.io/) MCP, the skill dynamically discovers (`find_tools`) and invokes **Perplexity** & **Exa** (live topic research with citations), **Flux** (visual concept maps), and **ElevenLabs** (lecture audio transcription + spoken study briefings) — with transparent per-call user approval and zero external API accounts.
+
+```bash
+# Install locally into Claude Code / Cursor / Codex
+cp -r skills/skill-anything ~/.claude/skills/
+cp -r skills/skill-anything ~/.cursor/skills/
+
+# Validate & package as a clean marketplace .zip (e.g. for Agensi)
+sa lint skills/skill-anything
+sa package skills/skill-anything -o dist/skill-anything.zip
+```
+
 ---
 
 ## Quiz Types
@@ -723,7 +740,8 @@ $ sa quiz output/transformer.yaml --difficulty hard --count 10
 |:--------|:------------|:--------|
 | `sa export <yaml>` | Export YAML as study, skill, web, Anki, or all | `sa export x.yaml -f web` |
 | `sa import-skill <src>` | Import an existing `SKILL.md` package back into a study pack | `sa import-skill ./my-skill` |
-| `sa lint <src>` | Validate a skill package and fail on blocking issues | `sa lint ./my-skill` |
+| `sa lint <src>` | Validate a skill package for Agent Skills / Agensi compliance | `sa lint ./my-skill` |
+| `sa package <src>` | Lint and bundle a skill directory into a clean `.zip` archive | `sa package skills/skill-anything -o dist/skill-anything.zip` |
 
 ### Utility
 
@@ -864,6 +882,11 @@ Skill-Anything/
 │   └── interactive/
 │       ├── quiz_runner.py      # CLI interactive quiz with grading
 │       └── review_runner.py    # CLI flashcard review with multi-round repetition
+├── skills/
+│   └── skill-anything/         # Skill-Anything packaged as an Agent Skill (Agensi / Claude / Codex / Cursor)
+│       ├── SKILL.md
+│       ├── references/         # Schema, Agensi tools guide, output templates
+│       └── scripts/            # extract_source.py, study_session.py (SM-2), validate_pack.py
 ├── tests/
 │   ├── conftest.py
 │   └── test_*.py
