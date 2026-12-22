@@ -79,12 +79,27 @@ class WebParser(BaseParser):
         title_match = re.search(r"<title>(.*?)</title>", html, re.IGNORECASE | re.DOTALL)
         title = title_match.group(1).strip() if title_match else "Untitled"
 
-        html = re.sub(r"<(script|style|nav|header|footer)[^>]*>.*?</\1>", "", html, flags=re.DOTALL | re.IGNORECASE)
+        html = re.sub(
+            r"<(script|style|nav|header|footer)[^>]*>.*?</\1>",
+            "",
+            html,
+            flags=re.DOTALL | re.IGNORECASE,
+        )
+        html = re.sub(
+            r"<h[1-4][^>]*>(.*?)</h[1-4]>",
+            lambda m: f"\n## {re.sub(r'<[^>]+>', '', m.group(1)).strip()}\n",
+            html,
+            flags=re.DOTALL | re.IGNORECASE,
+        )
         html = re.sub(r"<[^>]+>", "\n", html)
         html = re.sub(r"&nbsp;", " ", html)
         html = re.sub(r"&[a-z]+;", "", html)
 
-        lines = [line.strip() for line in html.splitlines() if len(line.strip()) > 20]
+        lines = [
+            line.strip()
+            for line in html.splitlines()
+            if line.strip().startswith("## ") or len(line.strip()) > 20
+        ]
         return title, "\n\n".join(lines)
 
     def _build_sections(

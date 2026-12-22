@@ -8,6 +8,7 @@ import sys
 import zipfile
 from pathlib import Path
 
+import pytest
 import yaml
 from typer.testing import CliRunner
 
@@ -95,6 +96,25 @@ def test_slugify_never_leaves_trailing_hyphen():
 
 
 def test_web_parser_preserves_short_headings():
+    html = """
+    <html><head><title>Short Headings Test</title></head><body><article>
+      <h2>Setup</h2>
+      <p>Install the package using pip and verify your environment is ready.</p>
+      <h2>API</h2>
+      <p>Import Engine from skill_anything and call from_web on any URL.</p>
+    </article></body></html>
+    """
+    parser = WebParser()
+    # Regex fallback works even without optional beautifulsoup4 installed.
+    title, text = parser._extract_regex(html)
+    sections = parser._build_sections(text, title, "https://example.com/docs")
+    titles = [s.title for s in sections]
+    assert "Setup" in titles
+    assert "API" in titles
+
+
+def test_web_parser_bs4_preserves_short_headings():
+    pytest.importorskip("bs4")
     html = """
     <html><head><title>Short Headings Test</title></head><body><article>
       <h2>Setup</h2>
